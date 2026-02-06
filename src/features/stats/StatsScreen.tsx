@@ -3,20 +3,36 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
-  TouchableOpacity,
   Dimensions,
+  TouchableOpacity,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BlurView } from 'expo-blur';
-import { LineChart } from 'react-native-chart-kit';
-import { Lock, TrendingUp, TrendingDown, Minus } from 'lucide-react-native';
-import { format, subDays, startOfDay } from 'date-fns';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  useAnimatedProps,
+  withTiming,
+  withSpring,
+  withDelay,
+  Easing,
+  FadeIn,
+} from 'react-native-reanimated';
+import Svg, {
+  Path,
+  Defs,
+  LinearGradient as SvgGradient,
+  Stop,
+  Circle,
+} from 'react-native-svg';
+import { Lock, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown } from 'lucide-react-native';
+import { format, subDays } from 'date-fns';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RootStackParamList, LocalScore } from '../../types';
 import { useAuthStore } from '../../store/useAuthStore';
-import { useEntryStore } from '../../store/useEntryStore';
 import { useDimensionStore } from '../../store/useDimensionStore';
 import { getScoresForDateRange, getEntryCount } from '../../services/sqlite';
 import { useTheme } from '../../shared/hooks/useTheme';
@@ -28,12 +44,17 @@ import {
   LoadingSpinner,
   ScoreIndicator,
 } from '../../shared/components';
-import { fontSizes, spacing, layout } from '../../constants/theme';
+import { fonts, fontSizes, spacing, layout, shadows, animations } from '../../constants/theme';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const CHART_WIDTH = SCREEN_WIDTH - layout.screenPadding * 2 - 40;
+const CHART_WIDTH = SCREEN_WIDTH - layout.screenPadding * 2 - 32;
+const CHART_HEIGHT = 120;
+const CHART_PADDING = { top: 12, right: 12, bottom: 24, left: 12 };
 
 type TimeRange = '7d' | '30d' | '90d';
 
@@ -46,10 +67,186 @@ interface DimensionStatsData {
   trendValue: number;
 }
 
+function buildSmoothPath(
+  points: { x: number; y: number }[],
+): string {
+  if (points.length < 2) return '';
+
+  let d = `M ${points[0].x} ${points[0].y}`;
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+    d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+  }
+
+  return d;
+}
+
+function buildAreaPath(
+  points: { x: number; y: number }[],
+  bottomY: number,
+): string {
+  if (points.length < 2) return '';
+
+  const linePath = buildSmoothPath(points);
+  const lastPoint = points[points.length - 1];
+  const firstPoint = points[0];
+
+  return `${linePath} L ${lastPoint.x} ${bottomY} L ${firstPoint.x} ${bottomY} Z`;
+}
+
+interface MiniChartProps {
+  data: { date: string; score: number }[];
+  accentColor: string;
+  gradientStartColor: string;
+  gradientEndColor: string;
+}
+
+function MiniChart({ data, accentColor, gradientStartColor, gradientEndColor }: MiniChartProps) {
+  const drawProgress = useSharedValue(0);
+
+  useEffect(() => {
+    drawProgress.value = 0;
+    drawProgress.value = withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) });
+  }, [data]);
+
+  if (data.length < 2) {
+    const { colors } = useTheme();
+    return (
+      <View style={miniChartStyles.noData}>
+        <Text style={[miniChartStyles.noDataText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+          Not enough data
+        </Text>
+      </View>
+    );
+  }
+
+  const plotWidth = CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right;
+  const plotHeight = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
+
+  const minScore = Math.max(0, Math.min(...data.map((d) => d.score)) - 0.5);
+  const maxScore = Math.min(10, Math.max(...data.map((d) => d.score)) + 0.5);
+  const scoreRange = maxScore - minScore || 1;
+
+  const points = data.map((d, i) => ({
+    x: CHART_PADDING.left + (i / (data.length - 1)) * plotWidth,
+    y: CHART_PADDING.top + plotHeight - ((d.score - minScore) / scoreRange) * plotHeight,
+  }));
+
+  const linePath = buildSmoothPath(points);
+  const areaPath = buildAreaPath(points, CHART_HEIGHT - CHART_PADDING.bottom);
+  const lastPoint = points[points.length - 1];
+
+  const totalLength = points.reduce((sum, p, i) => {
+    if (i === 0) return 0;
+    const prev = points[i - 1];
+    return sum + Math.sqrt(Math.pow(p.x - prev.x, 2) + Math.pow(p.y - prev.y, 2));
+  }, 0);
+
+  const animatedLineProps = useAnimatedProps(() => ({
+    strokeDashoffset: totalLength * (1 - drawProgress.value),
+  }));
+
+  const animatedAreaStyle = useAnimatedStyle(() => ({
+    opacity: drawProgress.value * 0.25,
+  }));
+
+  const animatedDotStyle = useAnimatedStyle(() => ({
+    opacity: drawProgress.value,
+    transform: [{ scale: drawProgress.value }],
+  }));
+
+  return (
+    <View style={miniChartStyles.container}>
+      <Svg width={CHART_WIDTH} height={CHART_HEIGHT}>
+        <Defs>
+          <SvgGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={gradientStartColor} stopOpacity={0.4} />
+            <Stop offset="1" stopColor={gradientEndColor} stopOpacity={0} />
+          </SvgGradient>
+        </Defs>
+        <Path
+          d={areaPath}
+          fill="url(#areaGradient)"
+          opacity={0.25}
+        />
+        <AnimatedPath
+          d={linePath}
+          stroke={accentColor}
+          strokeWidth={2.5}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeDasharray={totalLength}
+          animatedProps={animatedLineProps}
+        />
+        <Circle
+          cx={lastPoint.x}
+          cy={lastPoint.y}
+          r={4}
+          fill={accentColor}
+          stroke="#FFFFFF"
+          strokeWidth={2}
+        />
+        <Circle
+          cx={lastPoint.x}
+          cy={lastPoint.y}
+          r={8}
+          fill={accentColor}
+          opacity={0.2}
+        />
+      </Svg>
+      <View style={miniChartStyles.labelsRow}>
+        <Text style={[miniChartStyles.label, { color: accentColor + '80', fontFamily: fonts.mono }]}>
+          {data.length > 0 ? format(new Date(data[0].date), 'M/d') : ''}
+        </Text>
+        <Text style={[miniChartStyles.label, { color: accentColor + '80', fontFamily: fonts.mono }]}>
+          {data.length > 1 ? format(new Date(data[data.length - 1].date), 'M/d') : ''}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const miniChartStyles = StyleSheet.create({
+  container: {
+    marginTop: spacing[2],
+  },
+  noData: {
+    height: 60,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  noDataText: {
+    fontSize: fontSizes['2xs'],
+    letterSpacing: 0.5,
+  },
+  labelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: spacing[1],
+    paddingHorizontal: CHART_PADDING.left,
+  },
+  label: {
+    fontSize: fontSizes['2xs'],
+    letterSpacing: 0.3,
+  },
+});
+
 export function StatsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const { colors, isDark } = useTheme();
   const haptics = useHaptics();
+  const insets = useSafeAreaInsets();
 
   const { isAuthenticated } = useAuthStore();
   const { enabledDimensions, initialize: initDimensions } = useDimensionStore();
@@ -59,6 +256,8 @@ export function StatsScreen() {
   const [entryCount, setEntryCount] = useState(0);
   const [dimensionStats, setDimensionStats] = useState<DimensionStatsData[]>([]);
 
+  const indicatorLeft = useSharedValue(0);
+
   useEffect(() => {
     initDimensions();
   }, [initDimensions]);
@@ -67,9 +266,14 @@ export function StatsScreen() {
     loadStats();
   }, [timeRange, enabledDimensions]);
 
+  useEffect(() => {
+    const index = timeRange === '7d' ? 0 : timeRange === '30d' ? 1 : 2;
+    const buttonWidth = (SCREEN_WIDTH - layout.screenPadding * 2 - spacing[2]) / 3;
+    indicatorLeft.value = withSpring(spacing[1] + index * buttonWidth, animations.spring.snappy);
+  }, [timeRange]);
+
   const loadStats = async () => {
     setIsLoading(true);
-
     try {
       const count = await getEntryCount();
       setEntryCount(count);
@@ -80,7 +284,6 @@ export function StatsScreen() {
 
       const scoresData = await getScoresForDateRange(startDate, endDate);
 
-      // Group scores by dimension
       const statsByDimension: DimensionStatsData[] = enabledDimensions.map((dim) => {
         const dimScores = scoresData
           .filter((s) => s.score.dimensionId === dim.id)
@@ -92,7 +295,6 @@ export function StatsScreen() {
             ? dimScores.reduce((sum, s) => sum + s.score, 0) / dimScores.length
             : 0;
 
-        // Calculate trend (compare first half to second half)
         let trend: 'up' | 'down' | 'stable' = 'stable';
         let trendValue = 0;
 
@@ -140,55 +342,48 @@ export function StatsScreen() {
     setTimeRange(range);
   };
 
-  const renderAuthGate = () => (
-    <View style={styles.authGateContainer}>
-      <BlurView
-        intensity={isDark ? 40 : 80}
-        tint={isDark ? 'dark' : 'light'}
-        style={styles.blurOverlay}
-      >
-        <View style={styles.authContent}>
-          <Lock color={colors.textMuted} size={48} strokeWidth={1.5} />
-          <Text style={[styles.authTitle, { color: colors.text }]}>
-            Sign in to view your stats
-          </Text>
-          <Text style={[styles.authDescription, { color: colors.textSecondary }]}>
-            Create an account to unlock detailed analytics and sync your data across devices.
-          </Text>
-          <Button
-            title="Sign In"
-            onPress={handleSignIn}
-            style={styles.authButton}
-          />
-        </View>
-      </BlurView>
+  const indicatorAnimatedStyle = useAnimatedStyle(() => ({
+    left: indicatorLeft.value,
+  }));
+
+  const buttonWidth = (SCREEN_WIDTH - layout.screenPadding * 2 - spacing[2]) / 3;
+
+  const renderHeader = () => (
+    <View style={[styles.customHeader, { paddingTop: insets.top + spacing[4] }]}>
+      <Text style={[styles.headerLabel, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+        {format(new Date(), 'MMM dd, yyyy').toUpperCase()}
+      </Text>
+      <Text style={[styles.headerTitle, { color: colors.text }]}>Insights</Text>
     </View>
   );
 
   const renderTimeRangePicker = () => (
-    <View style={styles.timeRangePicker}>
+    <View style={[styles.timeRangePicker, { backgroundColor: colors.surfaceGlass, borderColor: colors.surfaceGlassBorder }]}>
+      <Animated.View
+        style={[
+          styles.timeRangeIndicator,
+          { width: buttonWidth - spacing[1], backgroundColor: colors.surface },
+          indicatorAnimatedStyle,
+        ]}
+      />
       {(['7d', '30d', '90d'] as TimeRange[]).map((range) => (
         <TouchableOpacity
           key={range}
-          style={[
-            styles.timeRangeButton,
-            {
-              backgroundColor:
-                timeRange === range ? colors.accent : colors.surface,
-              borderColor: timeRange === range ? colors.accent : colors.border,
-            },
-          ]}
+          style={[styles.timeRangeButton, { width: buttonWidth }]}
           onPress={() => handleTimeRangeChange(range)}
+          activeOpacity={0.7}
         >
           <Text
             style={[
               styles.timeRangeText,
               {
-                color: timeRange === range ? '#FFFFFF' : colors.text,
+                color: timeRange === range ? colors.text : colors.textMuted,
+                fontFamily: fonts.mono,
+                fontWeight: timeRange === range ? '600' : '400',
               },
             ]}
           >
-            {range === '7d' ? '7 Days' : range === '30d' ? '30 Days' : '90 Days'}
+            {range === '7d' ? '7 DAYS' : range === '30d' ? '30 DAYS' : '90 DAYS'}
           </Text>
         </TouchableOpacity>
       ))}
@@ -196,228 +391,187 @@ export function StatsScreen() {
   );
 
   const renderOverview = () => (
-    <Card style={styles.overviewCard}>
-      <Text style={[styles.overviewTitle, { color: colors.text }]}>Overview</Text>
-      <View style={styles.overviewStats}>
-        <View style={styles.overviewStat}>
-          <Text style={[styles.overviewValue, { color: colors.accent }]}>
-            {entryCount}
-          </Text>
-          <Text style={[styles.overviewLabel, { color: colors.textSecondary }]}>
-            Total Entries
-          </Text>
-        </View>
-        <View style={styles.overviewStat}>
-          <Text style={[styles.overviewValue, { color: colors.accent }]}>
-            {enabledDimensions.length}
-          </Text>
-          <Text style={[styles.overviewLabel, { color: colors.textSecondary }]}>
-            Dimensions
-          </Text>
-        </View>
-      </View>
-    </Card>
+    <View style={styles.overviewRow}>
+      <Card variant="glass" style={styles.overviewCard}>
+        <Text style={[styles.overviewValue, { color: colors.accent, fontFamily: fonts.mono }]}>
+          {entryCount}
+        </Text>
+        <Text style={[styles.overviewLabel, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+          ENTRIES
+        </Text>
+      </Card>
+      <View style={{ width: spacing[3] }} />
+      <Card variant="glass" style={styles.overviewCard}>
+        <Text style={[styles.overviewValue, { color: colors.accent, fontFamily: fonts.mono }]}>
+          {enabledDimensions.length}
+        </Text>
+        <Text style={[styles.overviewLabel, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+          DIMENSIONS
+        </Text>
+      </Card>
+    </View>
   );
 
-  const renderDimensionChart = (stats: DimensionStatsData) => {
-    if (stats.scores.length < 2) {
-      return (
-        <View style={styles.noDataContainer}>
-          <Text style={[styles.noDataText, { color: colors.textMuted }]}>
-            Not enough data to show chart
-          </Text>
-        </View>
-      );
-    }
+  const renderTrendBadge = (stats: DimensionStatsData) => {
+    if (stats.trend === 'stable') return null;
 
-    const chartData = {
-      labels: stats.scores.slice(-7).map((s) => format(new Date(s.date), 'M/d')),
-      datasets: [
-        {
-          data: stats.scores.slice(-7).map((s) => s.score),
-          strokeWidth: 2,
-        },
-      ],
-    };
+    const isUp = stats.trend === 'up';
+    const badgeColor = isUp ? colors.success : colors.error;
+    const Icon = isUp ? ArrowUp : ArrowDown;
 
     return (
-      <LineChart
-        data={chartData}
-        width={CHART_WIDTH}
-        height={120}
-        chartConfig={{
-          backgroundColor: colors.surface,
-          backgroundGradientFrom: colors.surface,
-          backgroundGradientTo: colors.surface,
-          decimalPlaces: 1,
-          color: (opacity = 1) => colors.accent,
-          labelColor: (opacity = 1) => colors.textMuted,
-          style: {
-            borderRadius: 16,
-          },
-          propsForDots: {
-            r: '4',
-            strokeWidth: '2',
-            stroke: colors.accent,
-          },
-        }}
-        bezier
-        style={styles.chart}
-        withInnerLines={false}
-        withOuterLines={false}
-      />
+      <View style={[styles.trendBadge, { backgroundColor: badgeColor + '18' }]}>
+        <Icon size={10} color={badgeColor} strokeWidth={3} />
+        <Text style={[styles.trendBadgeText, { color: badgeColor, fontFamily: fonts.mono }]}>
+          {Math.abs(stats.trendValue).toFixed(0)}%
+        </Text>
+      </View>
     );
   };
 
-  const renderDimensionCard = (stats: DimensionStatsData) => {
-    const TrendIcon =
-      stats.trend === 'up'
-        ? TrendingUp
-        : stats.trend === 'down'
-        ? TrendingDown
-        : Minus;
-    const trendColor =
-      stats.trend === 'up'
-        ? colors.success
-        : stats.trend === 'down'
-        ? colors.error
-        : colors.textMuted;
-
-    return (
-      <Card key={stats.dimensionId} style={styles.dimensionCard}>
+  const renderDimensionCard = (stats: DimensionStatsData, index: number) => (
+    <Animated.View
+      key={stats.dimensionId}
+      entering={FadeIn.delay(index * 100).duration(400)}
+    >
+      <Card variant="glass" style={styles.dimensionCard}>
         <View style={styles.dimensionHeader}>
           <View style={styles.dimensionTitleRow}>
             <Text style={[styles.dimensionName, { color: colors.text }]}>
               {stats.name}
             </Text>
-            {stats.trend !== 'stable' && (
-              <View style={styles.trendContainer}>
-                <TrendIcon size={16} color={trendColor} />
-                <Text style={[styles.trendText, { color: trendColor }]}>
-                  {Math.abs(stats.trendValue).toFixed(0)}%
-                </Text>
-              </View>
-            )}
+            {renderTrendBadge(stats)}
           </View>
-          <ScoreIndicator
-            score={stats.averageScore}
-            size="sm"
-            showLabel
-          />
+          <ScoreIndicator score={stats.averageScore} size="sm" />
         </View>
-        {renderDimensionChart(stats)}
+        <MiniChart
+          data={stats.scores.slice(-14)}
+          accentColor={colors.accent}
+          gradientStartColor={colors.accentGradientStart}
+          gradientEndColor={colors.accentGradientEnd}
+        />
       </Card>
-    );
-  };
+    </Animated.View>
+  );
+
+  const renderAuthGate = () => (
+    <Card variant="glass" style={styles.authGateCard}>
+      <View style={[styles.authIconContainer, { backgroundColor: colors.accentSubtle }]}>
+        <Lock color={colors.accent} size={32} strokeWidth={1.5} />
+      </View>
+      <Text style={[styles.authTitle, { color: colors.text }]}>
+        Sign in to view insights
+      </Text>
+      <Text style={[styles.authDescription, { color: colors.textSecondary }]}>
+        Create an account to unlock analytics and sync across devices.
+      </Text>
+      <Button
+        title="Sign In"
+        onPress={handleSignIn}
+        style={styles.authButton}
+      />
+    </Card>
+  );
 
   if (isLoading) {
     return (
-      <ScreenContainer safeArea>
-        <LoadingSpinner fullScreen message="Loading stats..." />
+      <ScreenContainer safeArea={false} headerGradient>
+        <View style={{ paddingTop: insets.top + spacing[4] }}>
+          <LoadingSpinner fullScreen message="Loading insights..." />
+        </View>
       </ScreenContainer>
     );
   }
 
   return (
-    <ScreenContainer scrollable safeArea={false}>
-
+    <ScreenContainer scrollable safeArea={false} headerGradient>
+      {renderHeader()}
       {renderTimeRangePicker()}
       {renderOverview()}
 
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>
-        Dimension Trends
+      <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+        DIMENSION TRENDS
       </Text>
 
       {!isAuthenticated ? (
         renderAuthGate()
       ) : dimensionStats.length === 0 ? (
-        <Card>
+        <Card variant="glass">
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-            No scoring data yet. Write some journal entries to see your stats!
+            No scoring data yet. Write some journal entries to see your insights.
           </Text>
         </Card>
       ) : (
-        dimensionStats.map(renderDimensionCard)
+        dimensionStats.map((stats, index) => renderDimensionCard(stats, index))
       )}
+
+      <View style={{ height: spacing[16] }} />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  screenTitle: {
-    fontSize: fontSizes['2xl'],
-    fontWeight: '700',
+  customHeader: {
+    paddingHorizontal: 0,
     marginBottom: spacing[6],
   },
-  authGateContainer: {
-    marginTop: spacing[4],
+  headerLabel: {
+    fontSize: fontSizes['2xs'],
+    letterSpacing: 2,
+    marginBottom: spacing[1],
   },
-  blurOverlay: {
-    borderRadius: layout.borderRadius.lg,
-    overflow: 'hidden',
-  },
-  authContent: {
-    alignItems: 'center',
-    padding: spacing[8],
-  },
-  authTitle: {
-    fontSize: fontSizes.xl,
+  headerTitle: {
+    fontSize: fontSizes['3xl'],
     fontWeight: '600',
-    marginTop: spacing[4],
-    textAlign: 'center',
-  },
-  authDescription: {
-    fontSize: fontSizes.base,
-    textAlign: 'center',
-    marginTop: spacing[2],
-    lineHeight: 24,
-  },
-  authButton: {
-    marginTop: spacing[6],
-    minWidth: 200,
+    letterSpacing: -0.5,
   },
   timeRangePicker: {
     flexDirection: 'row',
-    marginBottom: spacing[4],
+    marginBottom: spacing[5],
+    padding: spacing[1],
+    borderRadius: layout.borderRadius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  timeRangeIndicator: {
+    position: 'absolute',
+    top: spacing[1],
+    bottom: spacing[1],
+    borderRadius: layout.borderRadius.md,
   },
   timeRangeButton: {
-    flex: 1,
-    paddingVertical: spacing[3],
-    marginHorizontal: spacing[1],
-    borderRadius: layout.borderRadius.md,
-    borderWidth: 1,
+    paddingVertical: spacing[2.5],
     alignItems: 'center',
+    zIndex: 1,
   },
   timeRangeText: {
-    fontSize: fontSizes.sm,
-    fontWeight: '500',
+    fontSize: fontSizes['2xs'],
+    letterSpacing: 1.2,
   },
-  overviewCard: {
+  overviewRow: {
+    flexDirection: 'row',
     marginBottom: spacing[6],
   },
-  overviewTitle: {
-    fontSize: fontSizes.lg,
-    fontWeight: '600',
-    marginBottom: spacing[4],
-  },
-  overviewStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  overviewStat: {
+  overviewCard: {
+    flex: 1,
     alignItems: 'center',
+    paddingVertical: spacing[6],
   },
   overviewValue: {
-    fontSize: fontSizes['2xl'],
+    fontSize: fontSizes['4xl'],
     fontWeight: '700',
+    letterSpacing: -1,
   },
   overviewLabel: {
-    fontSize: fontSizes.sm,
+    fontSize: fontSizes['2xs'],
     marginTop: spacing[1],
+    letterSpacing: 1.5,
   },
   sectionTitle: {
-    fontSize: fontSizes.lg,
+    fontSize: fontSizes['2xs'],
     fontWeight: '600',
+    letterSpacing: 3,
     marginBottom: spacing[4],
   },
   dimensionCard: {
@@ -427,40 +581,66 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: spacing[3],
   },
   dimensionTitleRow: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing[2],
   },
   dimensionName: {
     fontSize: fontSizes.base,
     fontWeight: '600',
+    letterSpacing: -0.2,
   },
-  trendContainer: {
+  trendBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing[1],
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[0.5],
+    borderRadius: layout.borderRadius.full,
   },
-  trendText: {
-    fontSize: fontSizes.xs,
-    marginLeft: spacing[1],
-    fontWeight: '500',
+  trendBadgeText: {
+    fontSize: fontSizes['2xs'],
+    fontWeight: '600',
+    marginLeft: spacing[0.5],
+    letterSpacing: 0.3,
   },
-  chart: {
-    marginLeft: -spacing[4],
-    borderRadius: 16,
-  },
-  noDataContainer: {
-    height: 80,
-    justifyContent: 'center',
+  authGateCard: {
     alignItems: 'center',
+    paddingVertical: spacing[10],
   },
-  noDataText: {
-    fontSize: fontSizes.sm,
+  authIconContainer: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing[5],
+  },
+  authTitle: {
+    fontSize: fontSizes.xl,
+    fontWeight: '600',
+    textAlign: 'center',
+    letterSpacing: -0.3,
+    marginBottom: spacing[2],
+  },
+  authDescription: {
+    fontSize: fontSizes.base,
+    textAlign: 'center',
+    lineHeight: 22,
+    letterSpacing: 0.1,
+    marginBottom: spacing[6],
+    paddingHorizontal: spacing[4],
+  },
+  authButton: {
+    minWidth: 180,
   },
   emptyText: {
     fontSize: fontSizes.base,
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: 22,
+    letterSpacing: 0.1,
   },
 });

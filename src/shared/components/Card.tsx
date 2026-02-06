@@ -9,10 +9,12 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  interpolateColor,
 } from 'react-native-reanimated';
+import { BlurView } from 'expo-blur';
 import { useTheme } from '../hooks/useTheme';
 import { useHaptics } from '../hooks/useHaptics';
-import { layout, shadows, spacing } from '../../constants/theme';
+import { layout, shadows, spacing, animations } from '../../constants/theme';
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
@@ -22,6 +24,7 @@ interface CardProps {
   style?: ViewStyle;
   padding?: 'none' | 'sm' | 'md' | 'lg';
   elevated?: boolean;
+  variant?: 'solid' | 'glass' | 'outlined' | 'elevated';
 }
 
 export function Card({
@@ -30,24 +33,36 @@ export function Card({
   style,
   padding = 'md',
   elevated = true,
+  variant = 'solid',
 }: CardProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const haptics = useHaptics();
   const scale = useSharedValue(1);
+  const pressed = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
+  const animatedBorderStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(
+      pressed.value,
+      [0, 1],
+      [variant === 'outlined' ? colors.border : colors.borderSubtle, colors.accent]
+    ),
+  }));
+
   const handlePressIn = () => {
     if (onPress) {
-      scale.value = withSpring(0.98, { damping: 15, stiffness: 400 });
+      scale.value = withSpring(0.98, animations.spring.snappy);
+      pressed.value = withSpring(1, animations.spring.snappy);
     }
   };
 
   const handlePressOut = () => {
     if (onPress) {
-      scale.value = withSpring(1, { damping: 15, stiffness: 400 });
+      scale.value = withSpring(1, animations.spring.snappy);
+      pressed.value = withSpring(0, animations.spring.snappy);
     }
   };
 
@@ -60,27 +75,85 @@ export function Card({
 
   const getPadding = () => {
     switch (padding) {
-      case 'none':
-        return 0;
-      case 'sm':
-        return spacing[3];
-      case 'md':
-        return layout.cardPadding;
-      case 'lg':
-        return spacing[6];
+      case 'none': return 0;
+      case 'sm': return spacing[3];
+      case 'md': return layout.cardPadding;
+      case 'lg': return spacing[6];
+      default: return layout.cardPadding;
+    }
+  };
+
+  const getVariantStyle = (): ViewStyle => {
+    switch (variant) {
+      case 'glass':
+        return {
+          backgroundColor: 'transparent',
+          borderWidth: 1,
+          borderColor: colors.surfaceGlassBorder,
+          overflow: 'hidden',
+        };
+      case 'outlined':
+        return {
+          backgroundColor: 'transparent',
+          borderWidth: 1,
+          borderColor: colors.border,
+        };
+      case 'elevated':
+        return {
+          backgroundColor: colors.surface,
+          borderWidth: 0,
+          ...shadows.md,
+        };
+      case 'solid':
       default:
-        return layout.cardPadding;
+        return {
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.borderSubtle,
+          ...(elevated ? shadows.sm : {}),
+        };
     }
   };
 
   const cardStyle: ViewStyle = {
-    backgroundColor: colors.surface,
-    borderRadius: layout.borderRadius.lg,
+    borderRadius: layout.borderRadius.xl,
     padding: getPadding(),
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    ...(elevated ? shadows.sm : {}),
+    ...getVariantStyle(),
   };
+
+  if (variant === 'glass') {
+    const innerContent = (
+      <BlurView
+        intensity={isDark ? 40 : 80}
+        tint={isDark ? 'dark' : 'light'}
+        style={styles.blurContent}
+      >
+        <View style={[styles.glassOverlay, { backgroundColor: colors.surfaceGlass, padding: getPadding() }]}>
+          {children}
+        </View>
+      </BlurView>
+    );
+
+    if (onPress) {
+      return (
+        <AnimatedTouchable
+          onPress={handlePress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          activeOpacity={0.92}
+          style={[cardStyle, { padding: 0 }, animatedStyle, animatedBorderStyle, style]}
+        >
+          {innerContent}
+        </AnimatedTouchable>
+      );
+    }
+
+    return (
+      <Animated.View style={[cardStyle, { padding: 0 }, animatedBorderStyle, style]}>
+        {innerContent}
+      </Animated.View>
+    );
+  }
 
   if (onPress) {
     return (
@@ -88,8 +161,8 @@ export function Card({
         onPress={handlePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
-        activeOpacity={0.9}
-        style={[cardStyle, animatedStyle, style]}
+        activeOpacity={0.92}
+        style={[cardStyle, animatedStyle, animatedBorderStyle, style]}
       >
         {children}
       </AnimatedTouchable>
@@ -137,5 +210,12 @@ const styles = StyleSheet.create({
     marginTop: spacing[3],
     flexDirection: 'row',
     justifyContent: 'flex-end',
+  },
+  blurContent: {
+    borderRadius: layout.borderRadius.xl,
+    overflow: 'hidden',
+  },
+  glassOverlay: {
+    // padding applied dynamically
   },
 });

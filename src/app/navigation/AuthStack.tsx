@@ -2,8 +2,8 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types';
 import { useTheme } from '../../shared/hooks/useTheme';
+import { fonts } from '../../constants/theme';
 
-// Screens
 import { SignInScreen } from '../../features/auth/SignInScreen';
 import { SignUpScreen } from '../../features/auth/SignUpScreen';
 import { ForgotPasswordScreen } from '../../features/auth/ForgotPasswordScreen';
@@ -17,40 +17,35 @@ export function AuthStack() {
     <Stack.Navigator
       screenOptions={{
         headerStyle: {
-          backgroundColor: colors.background,
+          backgroundColor: 'transparent',
         },
+        headerTransparent: true,
         headerTintColor: colors.text,
         headerTitleStyle: {
-          fontWeight: '600',
+          fontFamily: fonts.heading,
+          fontSize: 17,
         },
         headerShadowVisible: false,
         contentStyle: {
           backgroundColor: colors.background,
         },
+        headerBackTitleVisible: false,
       }}
     >
       <Stack.Screen
         name="SignIn"
         component={SignInScreen}
-        options={{
-          title: 'Sign In',
-          headerShown: false,
-        }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="SignUp"
         component={SignUpScreen}
-        options={{
-          title: 'Create Account',
-          headerShown: false,
-        }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="ForgotPassword"
         component={ForgotPasswordScreen}
-        options={{
-          title: 'Reset Password',
-        }}
+        options={{ title: 'Reset Password' }}
       />
     </Stack.Navigator>
   );

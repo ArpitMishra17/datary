@@ -1,7 +1,19 @@
-import React from 'react';
-import { View, ActivityIndicator, StyleSheet, Text, ViewStyle } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, StyleSheet, Text, ViewStyle } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
+  Easing,
+  interpolate,
+} from 'react-native-reanimated';
+import Svg, { Circle } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../hooks/useTheme';
-import { fontSizes, spacing } from '../../constants/theme';
+import { fonts, fontSizes, spacing } from '../../constants/theme';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 interface LoadingSpinnerProps {
   size?: 'small' | 'large';
@@ -17,6 +29,24 @@ export function LoadingSpinner({
   style,
 }: LoadingSpinnerProps) {
   const { colors } = useTheme();
+  const rotation = useSharedValue(0);
+
+  const svgSize = size === 'large' ? 44 : 28;
+  const strokeWidth = size === 'large' ? 3 : 2.5;
+  const radius = (svgSize - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+
+  useEffect(() => {
+    rotation.value = withRepeat(
+      withTiming(360, { duration: 1000, easing: Easing.linear }),
+      -1,
+      false
+    );
+  }, []);
+
+  const spinStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.value}deg` }],
+  }));
 
   return (
     <View
@@ -27,9 +57,30 @@ export function LoadingSpinner({
         style,
       ]}
     >
-      <ActivityIndicator size={size} color={colors.accent} />
+      <Animated.View style={spinStyle}>
+        <Svg width={svgSize} height={svgSize} viewBox={`0 0 ${svgSize} ${svgSize}`}>
+          <Circle
+            cx={svgSize / 2}
+            cy={svgSize / 2}
+            r={radius}
+            stroke={colors.borderSubtle}
+            strokeWidth={strokeWidth}
+            fill="none"
+          />
+          <Circle
+            cx={svgSize / 2}
+            cy={svgSize / 2}
+            r={radius}
+            stroke={colors.accent}
+            strokeWidth={strokeWidth}
+            fill="none"
+            strokeDasharray={`${circumference * 0.3} ${circumference * 0.7}`}
+            strokeLinecap="round"
+          />
+        </Svg>
+      </Animated.View>
       {message && (
-        <Text style={[styles.message, { color: colors.textSecondary }]}>
+        <Text style={[styles.message, { color: colors.textMuted, fontFamily: fonts.mono }]}>
           {message}
         </Text>
       )}
@@ -51,9 +102,22 @@ export function Skeleton({
   style,
 }: SkeletonProps) {
   const { colors } = useTheme();
+  const shimmer = useSharedValue(0);
+
+  useEffect(() => {
+    shimmer.value = withRepeat(
+      withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.ease) }),
+      -1,
+      true
+    );
+  }, []);
+
+  const shimmerStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(shimmer.value, [0, 0.5, 1], [0.3, 0.6, 0.3]),
+  }));
 
   return (
-    <View
+    <Animated.View
       style={[
         styles.skeleton,
         {
@@ -61,7 +125,9 @@ export function Skeleton({
           height,
           borderRadius,
           backgroundColor: colors.surfaceHover,
+          overflow: 'hidden',
         },
+        shimmerStyle,
         style,
       ]}
     />
@@ -84,12 +150,12 @@ export function SkeletonCard({ lines = 3, style }: SkeletonCardProps) {
         style,
       ]}
     >
-      <Skeleton width="60%" height={20} style={styles.skeletonTitle} />
+      <Skeleton width="50%" height={18} style={styles.skeletonTitle} />
       {Array.from({ length: lines }).map((_, index) => (
         <Skeleton
           key={index}
-          width={index === lines - 1 ? '40%' : '100%'}
-          height={14}
+          width={index === lines - 1 ? '35%' : '100%'}
+          height={12}
           style={styles.skeletonLine}
         />
       ))}
@@ -107,20 +173,19 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   message: {
-    marginTop: spacing[3],
+    marginTop: spacing[4],
     fontSize: fontSizes.sm,
+    letterSpacing: 0.2,
   },
-  skeleton: {
-    opacity: 0.5,
-  },
+  skeleton: {},
   skeletonCard: {
     padding: spacing[5],
-    borderRadius: 16,
+    borderRadius: 28,
     borderWidth: 1,
     marginBottom: spacing[4],
   },
   skeletonTitle: {
-    marginBottom: spacing[3],
+    marginBottom: spacing[4],
   },
   skeletonLine: {
     marginBottom: spacing[2],

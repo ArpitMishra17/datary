@@ -6,9 +6,10 @@ import Animated, {
   withSpring,
   interpolateColor,
 } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../hooks/useTheme';
 import { useHaptics } from '../hooks/useHaptics';
-import { fontSizes, spacing } from '../../constants/theme';
+import { fontSizes, spacing, animations } from '../../constants/theme';
 
 interface ToggleProps {
   value: boolean;
@@ -19,10 +20,10 @@ interface ToggleProps {
   style?: ViewStyle;
 }
 
-const TRACK_WIDTH = 51;
-const TRACK_HEIGHT = 31;
-const THUMB_SIZE = 27;
-const THUMB_MARGIN = 2;
+const TRACK_WIDTH = 52;
+const TRACK_HEIGHT = 30;
+const THUMB_SIZE = 24;
+const THUMB_MARGIN = 3;
 
 export function Toggle({
   value,
@@ -35,20 +36,30 @@ export function Toggle({
   const { colors } = useTheme();
   const haptics = useHaptics();
   const progress = useSharedValue(value ? 1 : 0);
+  const thumbScale = useSharedValue(1);
 
   React.useEffect(() => {
-    progress.value = withSpring(value ? 1 : 0, {
-      damping: 15,
-      stiffness: 200,
-    });
+    progress.value = withSpring(value ? 1 : 0, animations.spring.snappy);
   }, [value, progress]);
 
   const trackAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: interpolateColor(
+      progress.value,
+      [0, 1],
+      [1, 1]
+    ) as unknown as number,
+  }));
+
+  const trackBgStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
       progress.value,
       [0, 1],
-      [colors.surfaceHover, colors.accent]
+      [colors.surfaceHover, 'transparent']
     ),
+  }));
+
+  const gradientOpacity = useAnimatedStyle(() => ({
+    opacity: progress.value,
   }));
 
   const thumbAnimatedStyle = useAnimatedStyle(() => ({
@@ -56,12 +67,17 @@ export function Toggle({
       {
         translateX: progress.value * (TRACK_WIDTH - THUMB_SIZE - THUMB_MARGIN * 2),
       },
+      { scale: thumbScale.value },
     ],
   }));
 
   const handlePress = () => {
     if (!disabled) {
       haptics.light();
+      thumbScale.value = withSpring(1.1, { damping: 15, stiffness: 400 });
+      setTimeout(() => {
+        thumbScale.value = withSpring(1, animations.spring.snappy);
+      }, 80);
       onValueChange(!value);
     }
   };
@@ -84,18 +100,28 @@ export function Toggle({
           )}
         </View>
       )}
-      <Animated.View
-        style={[
-          styles.track,
-          { borderColor: colors.border },
-          trackAnimatedStyle,
-        ]}
-      >
+      <Animated.View style={[styles.track, trackBgStyle]}>
+        <Animated.View style={[styles.gradientTrack, gradientOpacity]}>
+          <LinearGradient
+            colors={[colors.accentGradientStart, colors.accentGradientEnd]}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.gradientFill}
+          />
+        </Animated.View>
+        {value && (
+          <View style={[styles.glowOverlay, {
+            shadowColor: colors.accent,
+            shadowOffset: { width: 0, height: 0 },
+            shadowOpacity: 0.3,
+            shadowRadius: 6,
+          }]} />
+        )}
         <Animated.View
           style={[
             styles.thumb,
             {
-              backgroundColor: colors.surface,
+              backgroundColor: '#FFFFFF',
               shadowColor: colors.text,
             },
             thumbAnimatedStyle,
@@ -114,7 +140,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[3],
   },
   disabled: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
   labelContainer: {
     flex: 1,
@@ -123,25 +149,39 @@ const styles = StyleSheet.create({
   label: {
     fontSize: fontSizes.base,
     fontWeight: '500',
+    letterSpacing: 0.1,
   },
   description: {
     fontSize: fontSizes.sm,
-    marginTop: spacing[0.5],
+    marginTop: spacing[1],
+    lineHeight: 18,
   },
   track: {
     width: TRACK_WIDTH,
     height: TRACK_HEIGHT,
     borderRadius: TRACK_HEIGHT / 2,
     padding: THUMB_MARGIN,
-    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  gradientTrack: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: TRACK_HEIGHT / 2,
+    overflow: 'hidden',
+  },
+  gradientFill: {
+    flex: 1,
+  },
+  glowOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: TRACK_HEIGHT / 2,
   },
   thumb: {
     width: THUMB_SIZE,
     height: THUMB_SIZE,
     borderRadius: THUMB_SIZE / 2,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.12,
+    shadowRadius: 2,
     elevation: 2,
   },
 });

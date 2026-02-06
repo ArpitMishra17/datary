@@ -40,19 +40,14 @@ export function ForgotPasswordScreen() {
       haptics.warning();
       return;
     }
-
     setIsLoading(true);
-
     try {
       const result = await resetPassword(email);
-
       if (result.success) {
         haptics.success();
-        Alert.alert(
-          'Check Your Email',
-          'We sent you a password reset link. Please check your email.',
-          [{ text: 'OK', onPress: () => navigation.goBack() }]
-        );
+        Alert.alert('Check Your Email', 'We sent you a password reset link.', [
+          { text: 'OK', onPress: () => navigation.goBack() },
+        ]);
       } else {
         haptics.error();
         Alert.alert('Error', result.error || 'Failed to send reset email');
@@ -68,12 +63,9 @@ export function ForgotPasswordScreen() {
   return (
     <ScreenContainer scrollable keyboardAvoiding padding>
       <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          Reset Password
-        </Text>
+        <Text style={[styles.title, { color: colors.text }]}>Reset Password</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          Enter your email address and we'll send you a link to reset your
-          password.
+          Enter your email address and we'll send you a link to reset your password.
         </Text>
 
         <View style={styles.form}>
@@ -87,9 +79,8 @@ export function ForgotPasswordScreen() {
             autoCorrect={false}
             autoFocus
             error={error}
-            leftIcon={<Mail size={20} color={colors.textMuted} />}
+            leftIcon={<Mail size={18} color={colors.textMuted} />}
           />
-
           <Button
             title="Send Reset Link"
             onPress={handleResetPassword}
@@ -97,7 +88,6 @@ export function ForgotPasswordScreen() {
             fullWidth
             style={styles.submitButton}
           />
-
           <Button
             title="Back to Sign In"
             variant="ghost"
@@ -117,14 +107,16 @@ const styles = StyleSheet.create({
     paddingTop: spacing[8],
   },
   title: {
-    fontSize: fontSizes['2xl'],
-    fontWeight: '700',
+    fontSize: fontSizes['3xl'],
+    fontWeight: '600',
     marginBottom: spacing[2],
+    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: fontSizes.base,
-    lineHeight: 24,
+    lineHeight: 22,
     marginBottom: spacing[8],
+    letterSpacing: 0.1,
   },
   form: {
     marginBottom: spacing[8],

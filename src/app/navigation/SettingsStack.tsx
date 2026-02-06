@@ -2,8 +2,8 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SettingsStackParamList } from '../../types';
 import { useTheme } from '../../shared/hooks/useTheme';
+import { fonts } from '../../constants/theme';
 
-// Screens
 import { SettingsScreen } from '../../features/settings/SettingsScreen';
 import { DimensionsScreen } from '../../features/settings/DimensionsScreen';
 import { PromptsScreen } from '../../features/settings/PromptsScreen';
@@ -18,46 +18,40 @@ export function SettingsStack() {
     <Stack.Navigator
       screenOptions={{
         headerStyle: {
-          backgroundColor: colors.background,
+          backgroundColor: 'transparent',
         },
+        headerTransparent: true,
         headerTintColor: colors.text,
         headerTitleStyle: {
-          fontWeight: '600',
+          fontFamily: fonts.heading,
+          fontSize: 17,
         },
         headerShadowVisible: false,
         contentStyle: {
           backgroundColor: colors.background,
         },
+        headerBackTitleVisible: false,
       }}
     >
       <Stack.Screen
         name="SettingsMain"
         component={SettingsScreen}
-        options={{
-          title: 'Settings',
-          headerLargeTitle: true,
-        }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="Dimensions"
         component={DimensionsScreen}
-        options={{
-          title: 'Scoring Dimensions',
-        }}
+        options={{ title: 'Dimensions' }}
       />
       <Stack.Screen
         name="Prompts"
         component={PromptsScreen}
-        options={{
-          title: 'Journal Prompts',
-        }}
+        options={{ title: 'Prompts' }}
       />
       <Stack.Screen
         name="Account"
         component={AccountScreen}
-        options={{
-          title: 'Account',
-        }}
+        options={{ title: 'Account' }}
       />
     </Stack.Navigator>
   );

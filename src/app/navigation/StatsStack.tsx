@@ -1,8 +1,8 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useTheme } from '../../shared/hooks/useTheme';
+import { fonts } from '../../constants/theme';
 
-// Screens
 import { StatsScreen } from '../../features/stats/StatsScreen';
 
 const Stack = createNativeStackNavigator();
@@ -14,25 +14,25 @@ export function StatsStack() {
     <Stack.Navigator
       screenOptions={{
         headerStyle: {
-          backgroundColor: colors.background,
+          backgroundColor: 'transparent',
         },
+        headerTransparent: true,
         headerTintColor: colors.text,
         headerTitleStyle: {
-          fontWeight: '600',
+          fontFamily: fonts.heading,
+          fontSize: 17,
         },
         headerShadowVisible: false,
         contentStyle: {
           backgroundColor: colors.background,
         },
+        headerBackTitleVisible: false,
       }}
     >
       <Stack.Screen
         name="StatsMain"
         component={StatsScreen}
-        options={{
-          title: 'Statistics',
-          headerLargeTitle: true,
-        }}
+        options={{ headerShown: false }}
       />
     </Stack.Navigator>
   );

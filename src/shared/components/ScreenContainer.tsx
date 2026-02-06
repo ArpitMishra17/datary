@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../hooks/useTheme';
 import { layout } from '../../constants/theme';
 
@@ -22,6 +23,7 @@ interface ScreenContainerProps {
   style?: ViewStyle;
   contentContainerStyle?: ViewStyle;
   keyboardAvoiding?: boolean;
+  headerGradient?: boolean;
 }
 
 export function ScreenContainer({
@@ -34,6 +36,7 @@ export function ScreenContainer({
   style,
   contentContainerStyle,
   keyboardAvoiding = false,
+  headerGradient = true,
 }: ScreenContainerProps) {
   const { colors } = useTheme();
 
@@ -91,6 +94,15 @@ export function ScreenContainer({
 
   return (
     <Wrapper style={[containerStyle, style]} edges={['top', 'left', 'right']}>
+      {headerGradient && (
+        <LinearGradient
+          colors={[colors.accent + '18', 'transparent']}
+          style={styles.headerGradient}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          pointerEvents="none"
+        />
+      )}
       {content}
     </Wrapper>
   );
@@ -102,12 +114,20 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 32,
+    paddingBottom: 40,
   },
   content: {
     flex: 1,
   },
   keyboard: {
     flex: 1,
+  },
+  headerGradient: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 120,
+    zIndex: 0,
   },
 });

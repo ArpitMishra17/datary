@@ -1,9 +1,10 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { JournalStackParamList } from '../../types';
 import { useTheme } from '../../shared/hooks/useTheme';
+import { fonts } from '../../constants/theme';
 
-// Screens
 import { JournalListScreen } from '../../features/journal/JournalListScreen';
 import { EntryDetailScreen } from '../../features/journal/EntryDetailScreen';
 import { NewEntryScreen } from '../../features/journal/NewEntryScreen';
@@ -17,39 +18,38 @@ export function JournalStack() {
     <Stack.Navigator
       screenOptions={{
         headerStyle: {
-          backgroundColor: colors.background,
+          backgroundColor: 'transparent',
         },
+        headerTransparent: true,
+        headerBlurEffect: undefined,
         headerTintColor: colors.text,
         headerTitleStyle: {
-          fontWeight: '600',
+          fontFamily: fonts.heading,
+          fontSize: 17,
         },
         headerShadowVisible: false,
         contentStyle: {
           backgroundColor: colors.background,
         },
+        headerBackTitleVisible: false,
       }}
     >
       <Stack.Screen
         name="JournalList"
         component={JournalListScreen}
-        options={{
-          title: 'Journal',
-          headerLargeTitle: true,
-        }}
+        options={{ headerShown: false }}
       />
       <Stack.Screen
         name="EntryDetail"
         component={EntryDetailScreen}
-        options={{
-          title: 'Entry',
-        }}
+        options={{ title: '' }}
       />
       <Stack.Screen
         name="NewEntry"
         component={NewEntryScreen}
         options={{
           title: 'New Entry',
-          presentation: 'modal',
+          presentation: Platform.OS === 'ios' ? 'formSheet' : 'modal',
         }}
       />
     </Stack.Navigator>

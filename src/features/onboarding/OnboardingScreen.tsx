@@ -8,13 +8,8 @@ import {
   TouchableOpacity,
   ViewToken,
 } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  interpolate,
-} from 'react-native-reanimated';
-import { BookOpen, BarChart3, Brain, Sparkles } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BookOpen, BarChart3, Brain, Sparkles, ArrowRight } from 'lucide-react-native';
 
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useDimensionStore } from '../../store/useDimensionStore';
@@ -31,6 +26,7 @@ interface OnboardingSlide {
   icon: React.ReactNode;
   title: string;
   description: string;
+  gradientColors: [string, string];
 }
 
 export function OnboardingScreen() {
@@ -46,31 +42,31 @@ export function OnboardingScreen() {
   const slides: OnboardingSlide[] = [
     {
       id: '1',
-      icon: <BookOpen size={64} color={colors.accent} strokeWidth={1.5} />,
-      title: 'Welcome to Datary',
-      description:
-        'Your personal AI-augmented journal. Capture your thoughts, gain insights, and track your personal growth.',
+      icon: <BookOpen size={72} color={colors.accent} strokeWidth={1.2} />,
+      title: 'Welcome to\nDatary',
+      description: 'A quiet space for your thoughts, reflections, and personal growth.',
+      gradientColors: [colors.accentGradientStart + '15', colors.accentGradientEnd + '08'],
     },
     {
       id: '2',
-      icon: <Brain size={64} color={colors.accent} strokeWidth={1.5} />,
-      title: 'AI-Powered Insights',
-      description:
-        'Our AI analyzes your entries across multiple life dimensions, helping you understand patterns and trends in your life.',
+      icon: <Brain size={72} color={colors.accent} strokeWidth={1.2} />,
+      title: 'AI-Powered\nInsights',
+      description: 'Your entries are analyzed across life dimensions, revealing patterns you might miss.',
+      gradientColors: [colors.mood5 + '15', colors.accent + '08'],
     },
     {
       id: '3',
-      icon: <BarChart3 size={64} color={colors.accent} strokeWidth={1.5} />,
-      title: 'Track Your Progress',
-      description:
-        'Visualize your journey with beautiful charts and statistics. See how different areas of your life evolve over time.',
+      icon: <BarChart3 size={72} color={colors.accent} strokeWidth={1.2} />,
+      title: 'Track Your\nJourney',
+      description: 'Visualize how different areas of your life evolve over time with gentle, clear charts.',
+      gradientColors: [colors.mood4 + '15', colors.mood5 + '08'],
     },
     {
       id: '4',
-      icon: <Sparkles size={64} color={colors.accent} strokeWidth={1.5} />,
-      title: 'Privacy First',
-      description:
-        'Your journal stays on your device. Sign in only when you want to sync across devices or view detailed stats.',
+      icon: <Sparkles size={72} color={colors.accent} strokeWidth={1.2} />,
+      title: 'Privacy\nFirst',
+      description: 'Your journal stays on your device. Sign in only when you want to sync across devices.',
+      gradientColors: [colors.accentGradientEnd + '15', colors.accentGradientStart + '08'],
     },
   ];
 
@@ -98,38 +94,26 @@ export function OnboardingScreen() {
 
   const handleGetStarted = async () => {
     haptics.success();
-    // Initialize default dimensions and prompts
     await initDimensions();
     await initPrompts();
-    // Complete onboarding
     await completeOnboarding();
   };
 
-  const renderSlide = ({ item, index }: { item: OnboardingSlide; index: number }) => (
+  const renderSlide = ({ item }: { item: OnboardingSlide }) => (
     <View style={[styles.slide, { width: SCREEN_WIDTH }]}>
-      <View style={styles.iconContainer}>{item.icon}</View>
-      <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
-      <Text style={[styles.description, { color: colors.textSecondary }]}>
-        {item.description}
-      </Text>
-    </View>
-  );
-
-  const renderPagination = () => (
-    <View style={styles.pagination}>
-      {slides.map((_, index) => (
-        <View
-          key={index}
-          style={[
-            styles.paginationDot,
-            {
-              backgroundColor:
-                index === currentIndex ? colors.accent : colors.border,
-              width: index === currentIndex ? 24 : 8,
-            },
-          ]}
-        />
-      ))}
+      <LinearGradient
+        colors={item.gradientColors}
+        style={styles.slideGradient}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+      />
+      <View style={styles.slideContent}>
+        <View style={styles.iconContainer}>{item.icon}</View>
+        <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
+        <Text style={[styles.description, { color: colors.textSecondary }]}>
+          {item.description}
+        </Text>
+      </View>
     </View>
   );
 
@@ -150,29 +134,43 @@ export function OnboardingScreen() {
         bounces={false}
       />
 
-      {renderPagination()}
+      <View style={styles.bottomSection}>
+        <View style={styles.pagination}>
+          {slides.map((_, index) => (
+            <View
+              key={index}
+              style={[
+                styles.paginationLine,
+                {
+                  backgroundColor: index === currentIndex ? colors.accent : colors.border,
+                  width: index === currentIndex ? 32 : 12,
+                },
+              ]}
+            />
+          ))}
+        </View>
 
-      <View style={styles.buttonsContainer}>
-        {!isLastSlide ? (
-          <>
-            <TouchableOpacity
-              onPress={handleGetStarted}
-              style={styles.skipButton}
-            >
-              <Text style={[styles.skipText, { color: colors.textMuted }]}>
-                Skip
-              </Text>
-            </TouchableOpacity>
-            <Button title="Next" onPress={goToNext} style={styles.nextButton} />
-          </>
-        ) : (
-          <Button
-            title="Get Started"
-            onPress={handleGetStarted}
-            fullWidth
-            style={styles.getStartedButton}
-          />
-        )}
+        <View style={styles.buttonsContainer}>
+          {!isLastSlide ? (
+            <>
+              <TouchableOpacity onPress={handleGetStarted} style={styles.skipButton}>
+                <Text style={[styles.skipText, { color: colors.textMuted }]}>Skip</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={goToNext} activeOpacity={0.85} style={styles.nextCircle}>
+                <LinearGradient
+                  colors={[colors.accentGradientStart, colors.accentGradientEnd]}
+                  style={styles.nextGradient}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                >
+                  <ArrowRight color="#FFFFFF" size={24} strokeWidth={2} />
+                </LinearGradient>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <Button title="Get Started" onPress={handleGetStarted} fullWidth />
+          )}
+        </View>
       </View>
     </View>
   );
@@ -184,42 +182,54 @@ const styles = StyleSheet.create({
   },
   slide: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing[8],
+    justifyContent: 'flex-end',
+  },
+  slideGradient: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  slideContent: {
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: 200,
   },
   iconContainer: {
     marginBottom: spacing[8],
+    opacity: 0.9,
   },
   title: {
-    fontSize: fontSizes['2xl'],
-    fontWeight: '700',
-    textAlign: 'center',
+    fontSize: fontSizes['3xl'],
+    fontWeight: '600',
     marginBottom: spacing[4],
+    letterSpacing: -0.5,
+    lineHeight: 44,
   },
   description: {
     fontSize: fontSizes.lg,
-    textAlign: 'center',
     lineHeight: 28,
-    maxWidth: 320,
+    maxWidth: 300,
+    letterSpacing: 0.1,
+  },
+  bottomSection: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingBottom: spacing[12],
+    paddingHorizontal: layout.screenPadding,
   },
   pagination: {
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: spacing[6],
+    marginBottom: spacing[8],
   },
-  paginationDot: {
-    height: 8,
-    borderRadius: 4,
-    marginHorizontal: spacing[1],
+  paginationLine: {
+    height: 3,
+    borderRadius: 1.5,
+    marginRight: spacing[2],
   },
   buttonsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: layout.screenPadding,
-    paddingBottom: spacing[12],
   },
   skipButton: {
     padding: spacing[4],
@@ -227,11 +237,17 @@ const styles = StyleSheet.create({
   skipText: {
     fontSize: fontSizes.base,
     fontWeight: '500',
+    letterSpacing: 0.1,
   },
-  nextButton: {
-    minWidth: 120,
+  nextCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    overflow: 'hidden',
   },
-  getStartedButton: {
+  nextGradient: {
     flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

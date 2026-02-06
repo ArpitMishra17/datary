@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { BlurView } from 'expo-blur';
 import { Mail, Lock, X } from 'lucide-react-native';
 
 import { AuthStackParamList, RootStackParamList } from '../../types';
@@ -17,7 +18,7 @@ type RootNavProp = NativeStackNavigationProp<RootStackParamList>;
 export function SignUpScreen() {
   const authNav = useNavigation<AuthNavProp>();
   const rootNav = useNavigation<RootNavProp>();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const haptics = useHaptics();
 
   const { signUp, isLoading } = useAuthStore();
@@ -32,30 +33,22 @@ export function SignUpScreen() {
   }>({});
 
   const validate = (): boolean => {
-    const newErrors: {
-      email?: string;
-      password?: string;
-      confirmPassword?: string;
-    } = {};
-
+    const newErrors: { email?: string; password?: string; confirmPassword?: string } = {};
     if (!email.trim()) {
       newErrors.email = 'Email is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       newErrors.email = 'Invalid email address';
     }
-
     if (!password) {
       newErrors.password = 'Password is required';
     } else if (password.length < 6) {
       newErrors.password = 'Password must be at least 6 characters';
     }
-
     if (!confirmPassword) {
       newErrors.confirmPassword = 'Please confirm your password';
     } else if (password !== confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
     }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -65,16 +58,12 @@ export function SignUpScreen() {
       haptics.warning();
       return;
     }
-
     const result = await signUp(email, password);
-
     if (result.success) {
       haptics.success();
-      Alert.alert(
-        'Account Created',
-        'Please check your email to verify your account.',
-        [{ text: 'OK', onPress: () => rootNav.goBack() }]
-      );
+      Alert.alert('Account Created', 'Please check your email to verify your account.', [
+        { text: 'OK', onPress: () => rootNav.goBack() },
+      ]);
     } else {
       haptics.error();
       Alert.alert('Sign Up Failed', result.error || 'Please try again');
@@ -90,15 +79,20 @@ export function SignUpScreen() {
     <ScreenContainer scrollable keyboardAvoiding padding>
       <View style={styles.header}>
         <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-          <X color={colors.text} size={24} />
+          <BlurView
+            intensity={isDark ? 30 : 60}
+            tint={isDark ? 'dark' : 'light'}
+            style={styles.closeBlur}
+          >
+            <X color={colors.textMuted} size={18} />
+          </BlurView>
         </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
         <Text style={[styles.title, { color: colors.text }]}>Create Account</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          Sign up to sync your journal across devices and unlock detailed
-          analytics
+          Sign up to sync your journal across devices and unlock detailed insights.
         </Text>
 
         <View style={styles.form}>
@@ -111,9 +105,8 @@ export function SignUpScreen() {
             autoCapitalize="none"
             autoCorrect={false}
             error={errors.email}
-            leftIcon={<Mail size={20} color={colors.textMuted} />}
+            leftIcon={<Mail size={18} color={colors.textMuted} />}
           />
-
           <Input
             label="Password"
             placeholder="Create a password"
@@ -121,9 +114,8 @@ export function SignUpScreen() {
             onChangeText={setPassword}
             secureTextEntry
             error={errors.password}
-            leftIcon={<Lock size={20} color={colors.textMuted} />}
+            leftIcon={<Lock size={18} color={colors.textMuted} />}
           />
-
           <Input
             label="Confirm Password"
             placeholder="Confirm your password"
@@ -131,9 +123,8 @@ export function SignUpScreen() {
             onChangeText={setConfirmPassword}
             secureTextEntry
             error={errors.confirmPassword}
-            leftIcon={<Lock size={20} color={colors.textMuted} />}
+            leftIcon={<Lock size={18} color={colors.textMuted} />}
           />
-
           <Button
             title="Create Account"
             onPress={handleSignUp}
@@ -148,16 +139,12 @@ export function SignUpScreen() {
             Already have an account?
           </Text>
           <TouchableOpacity onPress={() => authNav.navigate('SignIn')}>
-            <Text style={[styles.signInLink, { color: colors.accent }]}>
-              {' '}
-              Sign In
-            </Text>
+            <Text style={[styles.signInLink, { color: colors.accent }]}>{' '}Sign In</Text>
           </TouchableOpacity>
         </View>
 
         <Text style={[styles.terms, { color: colors.textMuted }]}>
-          By creating an account, you agree to our Terms of Service and Privacy
-          Policy
+          By creating an account, you agree to our Terms of Service and Privacy Policy.
         </Text>
       </View>
     </ScreenContainer>
@@ -171,21 +158,32 @@ const styles = StyleSheet.create({
     paddingTop: spacing[4],
   },
   closeButton: {
-    padding: spacing[2],
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  closeBlur: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
   },
   content: {
     flex: 1,
     paddingTop: spacing[8],
   },
   title: {
-    fontSize: fontSizes['2xl'],
-    fontWeight: '700',
+    fontSize: fontSizes['3xl'],
+    fontWeight: '600',
     marginBottom: spacing[2],
+    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: fontSizes.base,
-    lineHeight: 24,
+    lineHeight: 22,
     marginBottom: spacing[8],
+    letterSpacing: 0.1,
   },
   form: {
     marginBottom: spacing[8],
@@ -201,14 +199,17 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: fontSizes.base,
+    letterSpacing: 0.1,
   },
   signInLink: {
     fontSize: fontSizes.base,
     fontWeight: '600',
+    letterSpacing: 0.1,
   },
   terms: {
     fontSize: fontSizes.xs,
     textAlign: 'center',
     lineHeight: 18,
+    letterSpacing: 0.2,
   },
 });

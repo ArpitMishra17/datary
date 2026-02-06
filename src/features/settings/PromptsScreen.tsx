@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOutUp,
+} from 'react-native-reanimated';
 
 import { usePromptStore } from '../../store/usePromptStore';
 import { useTheme } from '../../shared/hooks/useTheme';
@@ -12,7 +17,7 @@ import {
   Input,
   LoadingSpinner,
 } from '../../shared/components';
-import { fontSizes, spacing } from '../../constants/theme';
+import { fonts, fontSizes, spacing, animations } from '../../constants/theme';
 
 export function PromptsScreen() {
   const { colors } = useTheme();
@@ -67,61 +72,68 @@ export function PromptsScreen() {
     <ScreenContainer scrollable>
       <Text style={[styles.description, { color: colors.textSecondary }]}>
         Configure the reflection questions that appear when you create a new
-        journal entry. Enable the prompts you find most helpful.
+        journal entry.
       </Text>
 
-      {prompts.map((prompt) => (
-        <Card key={prompt.id} style={styles.promptCard}>
-          <Toggle
-            value={prompt.enabled}
-            onValueChange={(enabled) => togglePrompt(prompt.id, enabled)}
-            label={prompt.question}
-          />
-          {prompt.placeholder && (
-            <Text style={[styles.placeholder, { color: colors.textMuted }]}>
-              Placeholder: "{prompt.placeholder}"
-            </Text>
-          )}
-        </Card>
+      {prompts.map((prompt, index) => (
+        <Animated.View
+          key={prompt.id}
+          entering={FadeIn.delay(index * 60).duration(350)}
+        >
+          <Card style={styles.promptCard}>
+            <Toggle
+              value={prompt.enabled}
+              onValueChange={(enabled) => togglePrompt(prompt.id, enabled)}
+              label={prompt.question}
+            />
+            {prompt.placeholder && (
+              <Text style={[styles.placeholder, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+                "{prompt.placeholder}"
+              </Text>
+            )}
+          </Card>
+        </Animated.View>
       ))}
 
       {showAddForm ? (
-        <Card style={styles.addForm}>
-          <Text style={[styles.addFormTitle, { color: colors.text }]}>
-            Add Custom Prompt
-          </Text>
-          <Input
-            label="Question"
-            placeholder="What do you want to reflect on?"
-            value={newQuestion}
-            onChangeText={setNewQuestion}
-            autoFocus
-          />
-          <Input
-            label="Placeholder (optional)"
-            placeholder="Hint text for the answer..."
-            value={newPlaceholder}
-            onChangeText={setNewPlaceholder}
-          />
-          <View style={styles.addFormButtons}>
-            <Button
-              title="Cancel"
-              variant="secondary"
-              onPress={() => {
-                setShowAddForm(false);
-                setNewQuestion('');
-                setNewPlaceholder('');
-              }}
-              style={styles.cancelButton}
+        <Animated.View entering={FadeInDown.springify().damping(16).stiffness(140)}>
+          <Card variant="glass" style={styles.addForm}>
+            <Text style={[styles.addFormTitle, { color: colors.text }]}>
+              Add Custom Prompt
+            </Text>
+            <Input
+              label="Question"
+              placeholder="What do you want to reflect on?"
+              value={newQuestion}
+              onChangeText={setNewQuestion}
+              autoFocus
             />
-            <Button
-              title="Add Prompt"
-              onPress={handleAddPrompt}
-              loading={isAdding}
-              style={styles.addButton}
+            <Input
+              label="Placeholder (optional)"
+              placeholder="Hint text for the answer..."
+              value={newPlaceholder}
+              onChangeText={setNewPlaceholder}
             />
-          </View>
-        </Card>
+            <View style={styles.addFormButtons}>
+              <Button
+                title="Cancel"
+                variant="ghost"
+                onPress={() => {
+                  setShowAddForm(false);
+                  setNewQuestion('');
+                  setNewPlaceholder('');
+                }}
+                style={styles.cancelButton}
+              />
+              <Button
+                title="Add Prompt"
+                onPress={handleAddPrompt}
+                loading={isAdding}
+                style={styles.addButton}
+              />
+            </View>
+          </Card>
+        </Animated.View>
       ) : (
         <Button
           title="Add Custom Prompt"
@@ -132,8 +144,8 @@ export function PromptsScreen() {
       )}
 
       <View style={styles.footer}>
-        <Text style={[styles.footerText, { color: colors.textMuted }]}>
-          {prompts.filter((p) => p.enabled).length} of {prompts.length} prompts enabled
+        <Text style={[styles.footerText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+          {prompts.filter((p) => p.enabled).length} OF {prompts.length} ENABLED
         </Text>
       </View>
     </ScreenContainer>
@@ -143,16 +155,17 @@ export function PromptsScreen() {
 const styles = StyleSheet.create({
   description: {
     fontSize: fontSizes.base,
-    lineHeight: 24,
+    lineHeight: 22,
     marginBottom: spacing[6],
+    letterSpacing: 0.1,
   },
   promptCard: {
-    marginBottom: spacing[4],
+    marginBottom: spacing[3],
   },
   placeholder: {
-    fontSize: fontSizes.xs,
+    fontSize: fontSizes['2xs'],
     marginTop: spacing[2],
-    fontStyle: 'italic',
+    letterSpacing: 0.3,
   },
   addPromptButton: {
     marginTop: spacing[2],
@@ -164,6 +177,7 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.lg,
     fontWeight: '600',
     marginBottom: spacing[4],
+    letterSpacing: -0.2,
   },
   addFormButtons: {
     flexDirection: 'row',
@@ -181,6 +195,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[6],
   },
   footerText: {
-    fontSize: fontSizes.sm,
+    fontSize: fontSizes['2xs'],
+    letterSpacing: 1.5,
   },
 });

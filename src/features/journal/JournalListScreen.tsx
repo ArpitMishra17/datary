@@ -8,6 +8,14 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  FadeIn,
+} from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Plus, BookOpen } from 'lucide-react-native';
 import { format } from 'date-fns';
 
@@ -21,8 +29,8 @@ import {
   EmptyState,
   SkeletonCard,
 } from '../../shared/components';
-import { formatEntryDate, truncateText } from '../../shared/utils';
-import { fontSizes, spacing, layout } from '../../constants/theme';
+import { truncateText } from '../../shared/utils';
+import { fonts, fontSizes, spacing, layout, shadows, getMoodColor, animations } from '../../constants/theme';
 
 type NavigationProp = NativeStackNavigationProp<JournalStackParamList>;
 
@@ -30,6 +38,7 @@ export function JournalListScreen() {
   const navigation = useNavigation<NavigationProp>();
   const { colors } = useTheme();
   const haptics = useHaptics();
+  const insets = useSafeAreaInsets();
   const { entries, isLoading, loadEntries } = useEntryStore();
 
   useEffect(() => {
@@ -52,30 +61,41 @@ export function JournalListScreen() {
     navigation.navigate('EntryDetail', { entryId: entry.id });
   };
 
-  const renderEntry = ({ item }: { item: LocalEntry }) => (
-    <EntryCard entry={item} onPress={() => handleEntryPress(item)} />
+  const renderEntry = ({ item, index }: { item: LocalEntry; index: number }) => (
+    <Animated.View entering={FadeIn.delay(index * 60).duration(350)}>
+      <EntryCard entry={item} onPress={() => handleEntryPress(item)} />
+    </Animated.View>
   );
 
   const renderEmpty = () => (
     <EmptyState
-      icon={<BookOpen size={48} color={colors.textMuted} strokeWidth={1.5} />}
-      title="Start Your Journal"
-      description="Capture your thoughts, track your progress, and gain insights into your life."
+      icon={<BookOpen size={44} color={colors.textMuted} strokeWidth={1.5} />}
+      title="Your story begins here"
+      description="A quiet space for your thoughts, reflections, and personal growth."
       actionLabel="Write First Entry"
       onAction={handleNewEntry}
     />
   );
 
   const renderLoading = () => (
-    <View style={styles.loadingContainer}>
+    <View style={[styles.loadingContainer, { paddingTop: insets.top + 80 }]}>
       <SkeletonCard />
       <SkeletonCard />
       <SkeletonCard />
     </View>
   );
 
+  const renderHeader = () => (
+    <View style={[styles.customHeader, { paddingTop: insets.top + spacing[4] }]}>
+      <Text style={[styles.dateText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+        {format(new Date(), 'MMM dd, yyyy').toUpperCase()}
+      </Text>
+      <Text style={[styles.headerTitle, { color: colors.text }]}>Journal</Text>
+    </View>
+  );
+
   return (
-    <ScreenContainer scrollable={false} padding={false} safeArea={false}>
+    <ScreenContainer scrollable={false} padding={false} safeArea={false} headerGradient>
       {isLoading && entries.length === 0 ? (
         renderLoading()
       ) : (
@@ -83,6 +103,7 @@ export function JournalListScreen() {
           data={entries}
           keyExtractor={(item) => item.id}
           renderItem={renderEntry}
+          ListHeaderComponent={renderHeader}
           contentContainerStyle={[
             styles.listContent,
             entries.length === 0 && styles.emptyListContent,
@@ -91,16 +112,26 @@ export function JournalListScreen() {
           ListEmptyComponent={renderEmpty}
           refreshing={isLoading}
           onRefresh={handleRefresh}
+          ItemSeparatorComponent={() => <View style={styles.separator} />}
         />
       )}
       {entries.length > 0 && (
-        <TouchableOpacity
-          style={[styles.fab, { backgroundColor: colors.accent }]}
-          onPress={handleNewEntry}
-          activeOpacity={0.8}
+        <Animated.View
+          entering={FadeIn.springify().damping(12)}
+          style={[styles.fab, shadows.glow, { shadowColor: colors.accentGradientStart }]}
         >
-          <Plus color="#FFFFFF" size={24} strokeWidth={2.5} />
-        </TouchableOpacity>
+          <TouchableOpacity onPress={handleNewEntry} activeOpacity={0.85} style={styles.fabTouchable}>
+            <LinearGradient
+              colors={[colors.accentGradientStart, colors.accentGradientEnd]}
+              style={styles.fabGradient}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+            >
+              <Plus color="#FFFFFF" size={20} strokeWidth={2.5} />
+              <Text style={styles.fabText}>New Entry</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </Animated.View>
       )}
     </ScreenContainer>
   );
@@ -113,61 +144,79 @@ interface EntryCardProps {
 
 function EntryCard({ entry, onPress }: EntryCardProps) {
   const { colors } = useTheme();
-
-  const previewText = entry.content
-    ? truncateText(entry.content.trim(), 120)
-    : 'No content';
+  const previewText = entry.content ? truncateText(entry.content.trim(), 120) : 'No content';
+  const moodColor = entry.mood ? getMoodColor(entry.mood, colors) : colors.border;
 
   return (
     <Card onPress={onPress} style={styles.entryCard}>
-      <View style={styles.entryHeader}>
-        <Text style={[styles.entryDate, { color: colors.text }]}>
-          {formatEntryDate(entry.date)}
-        </Text>
-        {entry.mood && (
-          <View
-            style={[
-              styles.moodBadge,
-              { backgroundColor: colors.accentSubtle },
-            ]}
-          >
-            <Text style={[styles.moodText, { color: colors.accent }]}>
-              {getMoodEmoji(entry.mood)}
+      <View style={styles.entryRow}>
+        <View style={[styles.moodBar, { backgroundColor: moodColor }]} />
+        <View style={styles.entryContent}>
+          <View style={styles.entryHeader}>
+            <Text style={[styles.entryDate, { color: colors.text, fontFamily: fonts.mono }]}>
+              {format(new Date(entry.date), 'MMM dd').toUpperCase()}
             </Text>
           </View>
-        )}
+          <Text
+            style={[styles.entryPreview, { color: colors.textSecondary }]}
+            numberOfLines={3}
+          >
+            {previewText}
+          </Text>
+          <Text style={[styles.entryTime, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+            {format(new Date(entry.createdAt), 'h:mm a')}
+          </Text>
+        </View>
       </View>
-      <Text
-        style={[styles.entryPreview, { color: colors.textSecondary }]}
-        numberOfLines={3}
-      >
-        {previewText}
-      </Text>
-      <Text style={[styles.entryTime, { color: colors.textMuted }]}>
-        {format(new Date(entry.createdAt), 'h:mm a')}
-      </Text>
     </Card>
   );
 }
 
-function getMoodEmoji(mood: number): string {
-  const emojis = ['', '😔', '😐', '🙂', '😊', '😄'];
-  return emojis[mood] || '🙂';
-}
-
 const styles = StyleSheet.create({
+  customHeader: {
+    paddingHorizontal: layout.screenPadding,
+    marginBottom: spacing[6],
+  },
+  dateText: {
+    fontSize: fontSizes['2xs'],
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    marginBottom: spacing[1],
+  },
+  headerTitle: {
+    fontSize: fontSizes['3xl'],
+    fontWeight: '600',
+    letterSpacing: -0.5,
+  },
   listContent: {
-    padding: layout.screenPadding,
-    paddingBottom: 100,
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: 120,
   },
   emptyListContent: {
     flex: 1,
   },
   loadingContainer: {
-    padding: layout.screenPadding,
+    paddingHorizontal: layout.screenPadding,
+  },
+  separator: {
+    height: spacing[3],
   },
   entryCard: {
-    marginBottom: spacing[4],
+    paddingLeft: 0,
+    paddingRight: layout.cardPadding,
+    paddingVertical: layout.cardPadding,
+    overflow: 'hidden',
+  },
+  entryRow: {
+    flexDirection: 'row',
+  },
+  moodBar: {
+    width: 4,
+    borderRadius: 2,
+    marginRight: spacing[4],
+  },
+  entryContent: {
+    flex: 1,
   },
   entryHeader: {
     flexDirection: 'row',
@@ -176,38 +225,44 @@ const styles = StyleSheet.create({
     marginBottom: spacing[2],
   },
   entryDate: {
-    fontSize: fontSizes.lg,
-    fontWeight: '600',
-  },
-  moodBadge: {
-    paddingHorizontal: spacing[2],
-    paddingVertical: spacing[1],
-    borderRadius: layout.borderRadius.sm,
-  },
-  moodText: {
-    fontSize: fontSizes.base,
+    fontSize: fontSizes.xs,
+    fontWeight: '500',
+    letterSpacing: 1,
   },
   entryPreview: {
     fontSize: fontSizes.base,
-    lineHeight: 24,
-    marginBottom: spacing[2],
+    lineHeight: 22,
+    marginBottom: spacing[3],
+    letterSpacing: 0.1,
   },
   entryTime: {
-    fontSize: fontSizes.xs,
+    fontSize: fontSizes['2xs'],
+    letterSpacing: 0.5,
+    alignSelf: 'flex-end',
   },
   fab: {
     position: 'absolute',
     right: layout.screenPadding,
-    bottom: 24,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    bottom: 100,
+    borderRadius: layout.borderRadius.full,
+    overflow: 'hidden',
+  },
+  fabTouchable: {
+    borderRadius: layout.borderRadius.full,
+    overflow: 'hidden',
+  },
+  fabGradient: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 6,
+    paddingVertical: spacing[3],
+    paddingHorizontal: spacing[5],
+    borderRadius: layout.borderRadius.full,
+  },
+  fabText: {
+    color: '#FFFFFF',
+    fontSize: fontSizes.sm,
+    fontWeight: '600',
+    marginLeft: spacing[2],
+    letterSpacing: 0.2,
   },
 });

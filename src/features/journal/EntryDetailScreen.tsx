@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -22,9 +22,9 @@ import {
   Card,
   LoadingSpinner,
   ScoreBar,
+  ScoreIndicator,
 } from '../../shared/components';
-import { formatFullDate } from '../../shared/utils';
-import { fontSizes, spacing, layout } from '../../constants/theme';
+import { fonts, fontSizes, spacing, layout, getMoodColor } from '../../constants/theme';
 
 type NavigationProp = NativeStackNavigationProp<JournalStackParamList, 'EntryDetail'>;
 type RouteProps = RouteProp<JournalStackParamList, 'EntryDetail'>;
@@ -45,28 +45,18 @@ export function EntryDetailScreen() {
     loadEntry(entryId);
     initPrompts();
     initDimensions();
-
-    return () => {
-      clearCurrentEntry();
-    };
+    return () => { clearCurrentEntry(); };
   }, [entryId, loadEntry, clearCurrentEntry, initPrompts, initDimensions]);
 
-  // Set up header buttons
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
         <View style={styles.headerButtons}>
-          <TouchableOpacity
-            onPress={handleEdit}
-            style={styles.headerButton}
-          >
-            <Edit3 color={colors.text} size={20} />
+          <TouchableOpacity onPress={handleEdit} style={styles.headerButton}>
+            <Edit3 color={colors.textSecondary} size={18} />
           </TouchableOpacity>
-          <TouchableOpacity
-            onPress={handleDelete}
-            style={styles.headerButton}
-          >
-            <Trash2 color={colors.error} size={20} />
+          <TouchableOpacity onPress={handleDelete} style={styles.headerButton}>
+            <Trash2 color={colors.error} size={18} />
           </TouchableOpacity>
         </View>
       ),
@@ -82,27 +72,23 @@ export function EntryDetailScreen() {
 
   const handleDelete = () => {
     haptics.warning();
-    Alert.alert(
-      'Delete Entry?',
-      'This action cannot be undone. Are you sure you want to delete this entry?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await removeEntry(entryId);
-              haptics.success();
-              navigation.goBack();
-            } catch (error) {
-              haptics.error();
-              Alert.alert('Error', 'Failed to delete entry.');
-            }
-          },
+    Alert.alert('Delete Entry?', 'This action cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await removeEntry(entryId);
+            haptics.success();
+            navigation.goBack();
+          } catch (error) {
+            haptics.error();
+            Alert.alert('Error', 'Failed to delete entry.');
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   if (isLoading || !currentEntry) {
@@ -123,27 +109,30 @@ export function EntryDetailScreen() {
     return dimension?.name || 'Dimension';
   };
 
+  const entryDate = new Date(currentEntry.date);
+  const moodColor = currentEntry.mood ? getMoodColor(currentEntry.mood, colors) : colors.border;
+
   return (
     <ScreenContainer scrollable>
-      {/* Date Header */}
       <View style={styles.dateContainer}>
-        <Text style={[styles.date, { color: colors.text }]}>
-          {formatFullDate(currentEntry.date)}
+        <Text style={[styles.dayNumber, { color: colors.text }]}>
+          {format(entryDate, 'd')}
         </Text>
-        {currentEntry.mood && (
-          <Text style={styles.moodEmoji}>{getMoodEmoji(currentEntry.mood)}</Text>
-        )}
+        <Text style={[styles.monthYear, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+          {format(entryDate, 'MMMM yyyy').toUpperCase()}
+        </Text>
       </View>
 
-      {/* Prompt Answers */}
+      <View style={[styles.moodLine, { backgroundColor: moodColor }]} />
+
       {currentEntry.promptAnswers.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Reflections
+          <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+            REFLECTIONS
           </Text>
           {currentEntry.promptAnswers.map((answer) => (
             <Card key={answer.id} style={styles.answerCard}>
-              <Text style={[styles.promptQuestion, { color: colors.textSecondary }]}>
+              <Text style={[styles.promptQuestion, { color: colors.textMuted, fontStyle: 'italic' }]}>
                 {getPromptQuestion(answer.promptId)}
               </Text>
               <Text style={[styles.answerText, { color: colors.text }]}>
@@ -154,11 +143,10 @@ export function EntryDetailScreen() {
         </View>
       )}
 
-      {/* Free-form Content */}
       {currentEntry.content && (
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            Journal Entry
+          <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+            JOURNAL ENTRY
           </Text>
           <Card>
             <Text style={[styles.contentText, { color: colors.text }]}>
@@ -168,59 +156,41 @@ export function EntryDetailScreen() {
         </View>
       )}
 
-      {/* AI Scores */}
       {currentEntry.scores.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            AI Analysis
+          <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+            INSIGHTS
           </Text>
-          <Card>
-            {currentEntry.scores.map((score, index) => (
-              <View
-                key={score.id}
-                style={[
-                  styles.scoreItem,
-                  index < currentEntry.scores.length - 1 && styles.scoreItemBorder,
-                  index < currentEntry.scores.length - 1 && {
-                    borderBottomColor: colors.borderSubtle,
-                  },
-                ]}
-              >
-                <ScoreBar
-                  score={score.score}
-                  label={getDimensionName(score.dimensionId)}
-                />
+          <View style={styles.scoresGrid}>
+            {currentEntry.scores.map((score) => (
+              <Card key={score.id} variant="glass" style={styles.scoreCard}>
+                <ScoreIndicator score={score.score} size="sm" />
+                <Text style={[styles.scoreDimensionName, { color: colors.text }]}>
+                  {getDimensionName(score.dimensionId)}
+                </Text>
                 {score.reasoning && (
-                  <Text
-                    style={[styles.scoreReasoning, { color: colors.textSecondary }]}
-                  >
+                  <Text style={[styles.scoreReasoning, { color: colors.textSecondary }]} numberOfLines={3}>
                     {score.reasoning}
                   </Text>
                 )}
-              </View>
+              </Card>
             ))}
-          </Card>
+          </View>
         </View>
       )}
 
-      {/* Metadata */}
-      <View style={styles.metadata}>
-        <Text style={[styles.metadataText, { color: colors.textMuted }]}>
-          Created {format(new Date(currentEntry.createdAt), 'MMM d, yyyy h:mm a')}
+      <View style={[styles.metadata, { borderTopColor: colors.borderSubtle }]}>
+        <Text style={[styles.metadataText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+          {format(new Date(currentEntry.createdAt), 'MMM d, yyyy \u00B7 h:mm a')}
         </Text>
         {currentEntry.syncStatus === 'synced' && (
-          <Text style={[styles.metadataText, { color: colors.textMuted }]}>
-            Synced to cloud
+          <Text style={[styles.metadataText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+            Synced
           </Text>
         )}
       </View>
     </ScreenContainer>
   );
-}
-
-function getMoodEmoji(mood: number): string {
-  const emojis = ['', '😔', '😐', '🙂', '😊', '😄'];
-  return emojis[mood] || '🙂';
 }
 
 const styles = StyleSheet.create({
@@ -230,29 +200,34 @@ const styles = StyleSheet.create({
   },
   headerButton: {
     padding: spacing[2],
-    marginLeft: spacing[2],
+    marginLeft: spacing[3],
   },
   dateContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing[6],
+    marginBottom: spacing[4],
   },
-  date: {
-    fontSize: fontSizes.xl,
+  dayNumber: {
+    fontSize: fontSizes['4xl'],
     fontWeight: '600',
+    letterSpacing: -1,
+    lineHeight: 52,
   },
-  moodEmoji: {
-    fontSize: 32,
+  monthYear: {
+    fontSize: fontSizes['2xs'],
+    letterSpacing: 3,
+    marginTop: spacing[0.5],
+  },
+  moodLine: {
+    height: 3,
+    borderRadius: 1.5,
+    marginBottom: spacing[8],
   },
   section: {
     marginBottom: spacing[6],
   },
   sectionTitle: {
-    fontSize: fontSizes.sm,
+    fontSize: fontSizes['2xs'],
     fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 3,
     marginBottom: spacing[3],
   },
   answerCard: {
@@ -260,34 +235,52 @@ const styles = StyleSheet.create({
   },
   promptQuestion: {
     fontSize: fontSizes.sm,
-    fontWeight: '500',
     marginBottom: spacing[2],
+    letterSpacing: 0.1,
   },
   answerText: {
     fontSize: fontSizes.base,
     lineHeight: 24,
+    letterSpacing: 0.1,
   },
   contentText: {
-    fontSize: fontSizes.base,
-    lineHeight: 26,
+    fontSize: fontSizes.lg,
+    lineHeight: 30,
+    letterSpacing: 0.1,
   },
-  scoreItem: {
-    paddingVertical: spacing[3],
+  scoresGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginHorizontal: -spacing[1.5],
   },
-  scoreItemBorder: {
-    borderBottomWidth: 1,
+  scoreCard: {
+    width: '48%',
+    marginHorizontal: '1%',
+    marginBottom: spacing[3],
+    alignItems: 'center',
+    paddingVertical: spacing[5],
+  },
+  scoreDimensionName: {
+    fontSize: fontSizes.sm,
+    fontWeight: '600',
+    marginTop: spacing[2],
+    textAlign: 'center',
+    letterSpacing: -0.1,
   },
   scoreReasoning: {
-    fontSize: fontSizes.sm,
-    marginTop: spacing[2],
-    lineHeight: 20,
+    fontSize: fontSizes.xs,
+    marginTop: spacing[1],
+    textAlign: 'center',
+    lineHeight: 16,
   },
   metadata: {
     marginTop: spacing[4],
-    paddingTop: spacing[4],
+    paddingTop: spacing[5],
+    borderTopWidth: 1,
   },
   metadataText: {
-    fontSize: fontSizes.xs,
+    fontSize: fontSizes['2xs'],
     marginBottom: spacing[1],
+    letterSpacing: 0.5,
   },
 });

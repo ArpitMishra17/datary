@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { BlurView } from 'expo-blur';
 import { Mail, Lock, X } from 'lucide-react-native';
 
 import { AuthStackParamList, RootStackParamList } from '../../types';
@@ -17,7 +18,7 @@ type RootNavProp = NativeStackNavigationProp<RootStackParamList>;
 export function SignInScreen() {
   const authNav = useNavigation<AuthNavProp>();
   const rootNav = useNavigation<RootNavProp>();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const haptics = useHaptics();
 
   const { signIn, isLoading } = useAuthStore();
@@ -28,19 +29,16 @@ export function SignInScreen() {
 
   const validate = (): boolean => {
     const newErrors: { email?: string; password?: string } = {};
-
     if (!email.trim()) {
       newErrors.email = 'Email is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       newErrors.email = 'Invalid email address';
     }
-
     if (!password) {
       newErrors.password = 'Password is required';
     } else if (password.length < 6) {
       newErrors.password = 'Password must be at least 6 characters';
     }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -50,9 +48,7 @@ export function SignInScreen() {
       haptics.warning();
       return;
     }
-
     const result = await signIn(email, password);
-
     if (result.success) {
       haptics.success();
       rootNav.goBack();
@@ -71,14 +67,20 @@ export function SignInScreen() {
     <ScreenContainer scrollable keyboardAvoiding padding>
       <View style={styles.header}>
         <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-          <X color={colors.text} size={24} />
+          <BlurView
+            intensity={isDark ? 30 : 60}
+            tint={isDark ? 'dark' : 'light'}
+            style={styles.closeBlur}
+          >
+            <X color={colors.textMuted} size={18} />
+          </BlurView>
         </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
         <Text style={[styles.title, { color: colors.text }]}>Welcome Back</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          Sign in to sync your journal and view detailed stats
+          Sign in to sync your journal and view detailed insights.
         </Text>
 
         <View style={styles.form}>
@@ -91,9 +93,8 @@ export function SignInScreen() {
             autoCapitalize="none"
             autoCorrect={false}
             error={errors.email}
-            leftIcon={<Mail size={20} color={colors.textMuted} />}
+            leftIcon={<Mail size={18} color={colors.textMuted} />}
           />
-
           <Input
             label="Password"
             placeholder="Enter your password"
@@ -101,9 +102,8 @@ export function SignInScreen() {
             onChangeText={setPassword}
             secureTextEntry
             error={errors.password}
-            leftIcon={<Lock size={20} color={colors.textMuted} />}
+            leftIcon={<Lock size={18} color={colors.textMuted} />}
           />
-
           <TouchableOpacity
             onPress={() => authNav.navigate('ForgotPassword')}
             style={styles.forgotButton}
@@ -112,7 +112,6 @@ export function SignInScreen() {
               Forgot password?
             </Text>
           </TouchableOpacity>
-
           <Button
             title="Sign In"
             onPress={handleSignIn}
@@ -128,8 +127,7 @@ export function SignInScreen() {
           </Text>
           <TouchableOpacity onPress={() => authNav.navigate('SignUp')}>
             <Text style={[styles.signUpLink, { color: colors.accent }]}>
-              {' '}
-              Sign Up
+              {' '}Sign Up
             </Text>
           </TouchableOpacity>
         </View>
@@ -145,21 +143,32 @@ const styles = StyleSheet.create({
     paddingTop: spacing[4],
   },
   closeButton: {
-    padding: spacing[2],
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  closeBlur: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
   },
   content: {
     flex: 1,
     paddingTop: spacing[8],
   },
   title: {
-    fontSize: fontSizes['2xl'],
-    fontWeight: '700',
+    fontSize: fontSizes['3xl'],
+    fontWeight: '600',
     marginBottom: spacing[2],
+    letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: fontSizes.base,
-    lineHeight: 24,
+    lineHeight: 22,
     marginBottom: spacing[8],
+    letterSpacing: 0.1,
   },
   form: {
     marginBottom: spacing[8],
@@ -172,6 +181,7 @@ const styles = StyleSheet.create({
   forgotText: {
     fontSize: fontSizes.sm,
     fontWeight: '500',
+    letterSpacing: 0.1,
   },
   signInButton: {
     marginTop: spacing[2],
@@ -183,9 +193,11 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: fontSizes.base,
+    letterSpacing: 0.1,
   },
   signUpLink: {
     fontSize: fontSizes.base,
     fontWeight: '600',
+    letterSpacing: 0.1,
   },
 });
