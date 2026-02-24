@@ -31,7 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RootStackParamList, LocalScore } from '../../types';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useDimensionStore } from '../../store/useDimensionStore';
-import { getScoresForDateRange, getEntryCount } from '../../services/sqlite';
+import { getScoresForDateRange, getAllScoresWithEntryDate, getEntryCount } from '../../services/sqlite';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { useHaptics } from '../../shared/hooks/useHaptics';
 import {
@@ -52,7 +52,7 @@ const CHART_WIDTH = SCREEN_WIDTH - layout.screenPadding * 2 - 32;
 const CHART_HEIGHT = 120;
 const CHART_PADDING = { top: 12, right: 12, bottom: 24, left: 12 };
 
-type TimeRange = '7d' | '30d' | '90d';
+type TimeRange = '7d' | '30d' | 'all';
 
 interface DimensionStatsData {
   dimensionId: string;
@@ -251,6 +251,12 @@ export function StatsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [entryCount, setEntryCount] = useState(0);
   const [dimensionStats, setDimensionStats] = useState<DimensionStatsData[]>([]);
+  const [overallTrend, setOverallTrend] = useState<{
+    scores: { date: string; score: number }[];
+    averageScore: number;
+    trend: 'up' | 'down' | 'stable';
+    trendValue: number;
+  } | null>(null);
 
   const indicatorLeft = useSharedValue(0);
 
@@ -268,18 +274,64 @@ export function StatsScreen() {
     indicatorLeft.value = withSpring(spacing[1] + index * buttonWidth, animations.spring.snappy);
   }, [timeRange]);
 
+  const computeTrend = (scores: { date: string; score: number }[]): { trend: 'up' | 'down' | 'stable'; trendValue: number } => {
+    if (scores.length < 4) return { trend: 'stable', trendValue: 0 };
+
+    const midpoint = Math.floor(scores.length / 2);
+    const firstHalf = scores.slice(0, midpoint);
+    const secondHalf = scores.slice(midpoint);
+
+    const firstAvg = firstHalf.reduce((sum, s) => sum + s.score, 0) / firstHalf.length;
+    const secondAvg = secondHalf.reduce((sum, s) => sum + s.score, 0) / secondHalf.length;
+
+    if (firstAvg === 0) return { trend: secondAvg > 0 ? 'up' : 'stable', trendValue: secondAvg > 0 ? 100 : 0 };
+
+    const trendValue = ((secondAvg - firstAvg) / firstAvg) * 100;
+    const trend = trendValue > 5 ? 'up' : trendValue < -5 ? 'down' : 'stable';
+    return { trend, trendValue };
+  };
+
   const loadStats = async () => {
     setIsLoading(true);
     try {
       const count = await getEntryCount();
       setEntryCount(count);
 
-      const days = timeRange === '7d' ? 7 : timeRange === '30d' ? 30 : 90;
-      const endDate = format(new Date(), 'yyyy-MM-dd');
-      const startDate = format(subDays(new Date(), days), 'yyyy-MM-dd');
+      let scoresData: { score: LocalScore; entryDate: string }[];
 
-      const scoresData = await getScoresForDateRange(startDate, endDate);
+      if (timeRange === 'all') {
+        scoresData = await getAllScoresWithEntryDate();
+      } else {
+        const days = timeRange === '7d' ? 7 : 30;
+        const endDate = format(new Date(), 'yyyy-MM-dd');
+        const startDate = format(subDays(new Date(), days), 'yyyy-MM-dd');
+        scoresData = await getScoresForDateRange(startDate, endDate);
+      }
 
+      // Build overall daily trend (average all enabled-dimension scores per day)
+      const enabledIds = new Set(enabledDimensions.map((d) => d.id));
+      const dailyMap = new Map<string, number[]>();
+      for (const s of scoresData) {
+        if (!enabledIds.has(s.score.dimensionId)) continue;
+        const arr = dailyMap.get(s.entryDate) ?? [];
+        arr.push(s.score.score);
+        dailyMap.set(s.entryDate, arr);
+      }
+      const dailyScores = Array.from(dailyMap.entries())
+        .map(([date, scores]) => ({ date, score: scores.reduce((a, b) => a + b, 0) / scores.length }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      const overallAvg = dailyScores.length > 0
+        ? dailyScores.reduce((sum, s) => sum + s.score, 0) / dailyScores.length
+        : 0;
+      const overallTrendResult = computeTrend(dailyScores);
+      setOverallTrend({
+        scores: dailyScores,
+        averageScore: overallAvg,
+        ...overallTrendResult,
+      });
+
+      // Per-dimension stats
       const statsByDimension: DimensionStatsData[] = enabledDimensions.map((dim) => {
         const dimScores = scoresData
           .filter((s) => s.score.dimensionId === dim.id)
@@ -291,24 +343,7 @@ export function StatsScreen() {
             ? dimScores.reduce((sum, s) => sum + s.score, 0) / dimScores.length
             : 0;
 
-        let trend: 'up' | 'down' | 'stable' = 'stable';
-        let trendValue = 0;
-
-        if (dimScores.length >= 4) {
-          const midpoint = Math.floor(dimScores.length / 2);
-          const firstHalf = dimScores.slice(0, midpoint);
-          const secondHalf = dimScores.slice(midpoint);
-
-          const firstAvg =
-            firstHalf.reduce((sum, s) => sum + s.score, 0) / firstHalf.length;
-          const secondAvg =
-            secondHalf.reduce((sum, s) => sum + s.score, 0) / secondHalf.length;
-
-          trendValue = ((secondAvg - firstAvg) / firstAvg) * 100;
-
-          if (trendValue > 5) trend = 'up';
-          else if (trendValue < -5) trend = 'down';
-        }
+        const { trend, trendValue } = computeTrend(dimScores);
 
         return {
           dimensionId: dim.id,
@@ -362,7 +397,7 @@ export function StatsScreen() {
           indicatorAnimatedStyle,
         ]}
       />
-      {(['7d', '30d', '90d'] as TimeRange[]).map((range) => (
+      {(['7d', '30d', 'all'] as TimeRange[]).map((range) => (
         <TouchableOpacity
           key={range}
           style={[styles.timeRangeButton, { width: buttonWidth }]}
@@ -379,7 +414,7 @@ export function StatsScreen() {
               },
             ]}
           >
-            {range === '7d' ? '7 days' : range === '30d' ? '30 days' : '90 days'}
+            {range === '7d' ? '7 days' : range === '30d' ? '30 days' : 'All time'}
           </Text>
         </TouchableOpacity>
       ))}
@@ -484,6 +519,42 @@ export function StatsScreen() {
       {renderHeader()}
       {renderTimeRangePicker()}
       {renderOverview()}
+
+      {isAuthenticated && overallTrend && overallTrend.scores.length >= 2 && (
+        <>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+            Overall trend
+          </Text>
+          <Animated.View entering={FadeIn.duration(400)}>
+            <Card variant="solid" style={styles.dimensionCard}>
+              <View style={styles.dimensionHeader}>
+                <View style={styles.dimensionTitleRow}>
+                  <Text style={[styles.dimensionName, { color: colors.text }]}>
+                    Daily average
+                  </Text>
+                  {overallTrend.trend !== 'stable' && (
+                    <View style={[styles.trendBadge, { backgroundColor: (overallTrend.trend === 'up' ? colors.success : colors.error) + '18' }]}>
+                      {overallTrend.trend === 'up'
+                        ? <ArrowUp size={10} color={colors.success} strokeWidth={3} />
+                        : <ArrowDown size={10} color={colors.error} strokeWidth={3} />}
+                      <Text style={[styles.trendBadgeText, { color: overallTrend.trend === 'up' ? colors.success : colors.error, fontFamily: fonts.mono }]}>
+                        {Math.abs(overallTrend.trendValue).toFixed(0)}%
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                <ScoreIndicator score={overallTrend.averageScore} size="sm" />
+              </View>
+              <MiniChart
+                data={overallTrend.scores}
+                accentColor={colors.accent}
+                gradientStartColor={colors.accentGradientStart}
+                gradientEndColor={colors.accentGradientEnd}
+              />
+            </Card>
+          </Animated.View>
+        </>
+      )}
 
       <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
         Dimension trends

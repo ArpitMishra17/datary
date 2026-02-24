@@ -838,6 +838,32 @@ export async function markRecordSynced(
 
 // ==================== STATS ====================
 
+export async function getAllScoresWithEntryDate(): Promise<{ score: LocalScore; entryDate: string }[]> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{
+    id: string;
+    local_id: string;
+    entry_id: string;
+    dimension_id: string;
+    score: number;
+    reasoning: string;
+    sync_status: string;
+    last_synced_at: string | null;
+    created_at: string;
+    updated_at: string;
+    entry_date: string;
+  }>(
+    `SELECT s.*, e.date as entry_date FROM scores s
+     JOIN entries e ON s.entry_id = e.id
+     ORDER BY e.date ASC`
+  );
+
+  return rows.map((row) => ({
+    score: mapScoreRow(row),
+    entryDate: row.entry_date,
+  }));
+}
+
 export async function getEntryCount(): Promise<number> {
   const db = await getDatabase();
   const result = await db.getFirstAsync<{ count: number }>(
