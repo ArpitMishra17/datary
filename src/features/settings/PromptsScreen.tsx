@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert, Pressable } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -28,6 +28,7 @@ export function PromptsScreen() {
     initialize,
     togglePrompt,
     addPrompt,
+    updatePromptDetails,
   } = usePromptStore();
 
   const [showAddForm, setShowAddForm] = useState(false);
@@ -35,9 +36,48 @@ export function PromptsScreen() {
   const [newPlaceholder, setNewPlaceholder] = useState('');
   const [isAdding, setIsAdding] = useState(false);
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editQuestion, setEditQuestion] = useState('');
+  const [editPlaceholder, setEditPlaceholder] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
   useEffect(() => {
     initialize();
   }, [initialize]);
+
+  const startEditing = (prompt: { id: string; question: string; placeholder: string }) => {
+    setEditingId(prompt.id);
+    setEditQuestion(prompt.question);
+    setEditPlaceholder(prompt.placeholder || '');
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditQuestion('');
+    setEditPlaceholder('');
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editQuestion.trim()) {
+      Alert.alert('Error', 'Question cannot be empty');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      await updatePromptDetails(editingId!, {
+        question: editQuestion.trim(),
+        placeholder: editPlaceholder.trim(),
+      });
+      haptics.success();
+      cancelEditing();
+    } catch (error) {
+      haptics.error();
+      Alert.alert('Error', 'Failed to update prompt');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const handleAddPrompt = async () => {
     if (!newQuestion.trim()) {
@@ -81,15 +121,63 @@ export function PromptsScreen() {
           entering={FadeIn.delay(index * 80).duration(400)}
         >
           <Card style={styles.promptCard}>
-            <Toggle
-              value={prompt.enabled}
-              onValueChange={(enabled) => togglePrompt(prompt.id, enabled)}
-              label={prompt.question}
-            />
-            {prompt.placeholder && (
-              <Text style={[styles.placeholder, { color: colors.textMuted, fontFamily: fonts.body }]}>
-                "{prompt.placeholder}"
-              </Text>
+            {editingId === prompt.id ? (
+              <Animated.View entering={FadeInDown.duration(250)}>
+                <Input
+                  label="Question"
+                  placeholder="What do you want to reflect on?"
+                  value={editQuestion}
+                  onChangeText={setEditQuestion}
+                  autoFocus
+                />
+                <Input
+                  label="Placeholder (optional)"
+                  placeholder="Hint text for the answer..."
+                  value={editPlaceholder}
+                  onChangeText={setEditPlaceholder}
+                />
+                <View style={styles.editButtons}>
+                  <Button
+                    title="Cancel"
+                    variant="ghost"
+                    onPress={cancelEditing}
+                    style={styles.cancelButton}
+                  />
+                  <Button
+                    title="Save"
+                    onPress={handleSaveEdit}
+                    loading={isSaving}
+                    style={styles.saveButton}
+                  />
+                </View>
+              </Animated.View>
+            ) : (
+              <>
+                <View style={styles.promptRow}>
+                  <View style={styles.toggleContainer}>
+                    <Toggle
+                      value={prompt.enabled}
+                      onValueChange={(enabled) => togglePrompt(prompt.id, enabled)}
+                      label={prompt.question}
+                    />
+                  </View>
+                  <Pressable
+                    onPress={() => startEditing(prompt)}
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                      styles.editTap,
+                      { backgroundColor: pressed ? colors.surfaceHover : 'transparent' },
+                    ]}
+                  >
+                    <Text style={[styles.editLabel, { color: colors.accent }]}>Edit</Text>
+                  </Pressable>
+                </View>
+                {prompt.placeholder && (
+                  <Text style={[styles.placeholder, { color: colors.textMuted, fontFamily: fonts.body }]}>
+                    "{prompt.placeholder}"
+                  </Text>
+                )}
+              </>
             )}
           </Card>
         </Animated.View>
@@ -161,6 +249,33 @@ const styles = StyleSheet.create({
   },
   promptCard: {
     marginBottom: spacing[3],
+  },
+  promptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  toggleContainer: {
+    flex: 1,
+    marginRight: spacing[2],
+  },
+  editTap: {
+    paddingHorizontal: spacing[2],
+    paddingVertical: spacing[1],
+    borderRadius: 6,
+  },
+  editLabel: {
+    fontSize: fontSizes['2xs'],
+    fontWeight: '600',
+    letterSpacing: 0.3,
+  },
+  editButtons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: spacing[4],
+  },
+  saveButton: {
+    minWidth: 90,
   },
   placeholder: {
     fontSize: fontSizes['2xs'],
