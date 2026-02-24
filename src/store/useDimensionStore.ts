@@ -23,6 +23,7 @@ interface DimensionStore {
     id: string,
     updates: Partial<Pick<LocalDimension, 'name' | 'description' | 'interpretationRules'>>
   ) => Promise<void>;
+  addDimension: (name: string, description: string, interpretationRules: string) => Promise<void>;
 }
 
 export const useDimensionStore = create<DimensionStore>((set, get) => ({
@@ -121,6 +122,34 @@ export const useDimensionStore = create<DimensionStore>((set, get) => ({
     } catch (error) {
       set({
         error: error instanceof Error ? error.message : 'Failed to update dimension order',
+      });
+    }
+  },
+
+  addDimension: async (name, description, interpretationRules) => {
+    try {
+      const { dimensions } = get();
+      const maxOrder = dimensions.reduce((max, d) => Math.max(max, d.order), 0);
+
+      const newDimension = await insertDimension({
+        userId: null,
+        name,
+        description,
+        interpretationRules,
+        enabled: true,
+        order: maxOrder + 1,
+      });
+
+      set((state) => {
+        const updated = [...state.dimensions, newDimension];
+        return {
+          dimensions: updated,
+          enabledDimensions: updated.filter((d) => d.enabled),
+        };
+      });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : 'Failed to add dimension',
       });
     }
   },
