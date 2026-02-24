@@ -71,7 +71,7 @@ export async function insertDimension(
     [id, localId, dimension.userId, dimension.name, dimension.description, dimension.enabled ? 1 : 0, dimension.order, dimension.interpretationRules, now, now]
   );
 
-  return {
+  const result: LocalDimension = {
     id,
     localId,
     ...dimension,
@@ -80,6 +80,16 @@ export async function insertDimension(
     createdAt: now,
     updatedAt: now,
   };
+
+  await addToSyncQueue('dimensions', id, 'insert', {
+    id,
+    localId,
+    ...dimension,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  return result;
 }
 
 export async function updateDimension(
@@ -117,6 +127,8 @@ export async function updateDimension(
     `UPDATE dimensions SET ${setClauses.join(', ')} WHERE id = ?`,
     values
   );
+
+  await addToSyncQueue('dimensions', id, 'update', { ...updates, updatedAt: now });
 }
 
 function mapDimensionRow(row: {
@@ -203,7 +215,7 @@ export async function insertPrompt(
     [id, localId, prompt.userId, prompt.question, prompt.enabled ? 1 : 0, prompt.order, prompt.placeholder, now, now]
   );
 
-  return {
+  const result: LocalPrompt = {
     id,
     localId,
     ...prompt,
@@ -212,6 +224,16 @@ export async function insertPrompt(
     createdAt: now,
     updatedAt: now,
   };
+
+  await addToSyncQueue('prompts', id, 'insert', {
+    id,
+    localId,
+    ...prompt,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  return result;
 }
 
 export async function updatePrompt(
@@ -245,6 +267,8 @@ export async function updatePrompt(
     `UPDATE prompts SET ${setClauses.join(', ')} WHERE id = ?`,
     values
   );
+
+  await addToSyncQueue('prompts', id, 'update', { ...updates, updatedAt: now });
 }
 
 function mapPromptRow(row: {
@@ -498,6 +522,14 @@ export async function insertPromptAnswer(
       [id, localId, answer.entryId, answer.promptId, answer.answer, now, now]
     );
 
+    await addToSyncQueue('prompt_answers', id, 'insert', {
+      id,
+      localId,
+      ...answer,
+      createdAt: now,
+      updatedAt: now,
+    });
+
     return {
       id,
       localId,
@@ -523,6 +555,8 @@ export async function updatePromptAnswer(
     `UPDATE prompt_answers SET answer = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
     [answer, now, id]
   );
+
+  await addToSyncQueue('prompt_answers', id, 'update', { answer, updatedAt: now });
 }
 
 function mapPromptAnswerRow(row: {
@@ -643,6 +677,14 @@ export async function insertScore(
     [id, localId, score.entryId, score.dimensionId, score.score, score.reasoning, now, now]
   );
 
+  await addToSyncQueue('scores', id, 'insert', {
+    id,
+    localId,
+    ...score,
+    createdAt: now,
+    updatedAt: now,
+  });
+
   return {
     id,
     localId,
@@ -672,6 +714,7 @@ export async function upsertScore(
       `UPDATE scores SET score = ?, reasoning = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
       [score, reasoning, now, existing.id]
     );
+    await addToSyncQueue('scores', existing.id, 'update', { score, reasoning, updatedAt: now });
     const updated = await db.getFirstAsync<{
       id: string;
       local_id: string;

@@ -193,9 +193,28 @@ export async function pullFromSupabase(userId: string): Promise<SyncResult> {
 
     if (promptsError) throw promptsError;
 
+    // Pull prompt answers
+    const { data: promptAnswers, error: promptAnswersError } = await supabase
+      .from('entry_prompt_answers')
+      .select('*')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false });
+
+    if (promptAnswersError) throw promptAnswersError;
+
+    // Pull scores
+    const { data: scores, error: scoresError } = await supabase
+      .from('scores')
+      .select('*')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false });
+
+    if (scoresError) throw scoresError;
+
     // Merge with local data (last-write-wins)
     const db = await getDatabase();
 
+    // Merge entries first (prompt answers and scores depend on them)
     for (const entry of entries ?? []) {
       await mergeEntry(db, entry);
       result.syncedCount++;
@@ -209,6 +228,18 @@ export async function pullFromSupabase(userId: string): Promise<SyncResult> {
     for (const prompt of prompts ?? []) {
       await mergePrompt(db, prompt);
       result.syncedCount++;
+    }
+
+    // Merge prompt answers (after entries so FK references exist)
+    for (const answer of promptAnswers ?? []) {
+      const merged = await mergePromptAnswer(db, answer);
+      if (merged) result.syncedCount++;
+    }
+
+    // Merge scores (after entries and dimensions so FK references exist)
+    for (const score of scores ?? []) {
+      const merged = await mergeScore(db, score);
+      if (merged) result.syncedCount++;
     }
   } catch (error) {
     result.success = false;
@@ -294,6 +325,24 @@ async function mergeDimension(
         remoteDimension.updated_at as string,
       ]
     );
+  } else {
+    const remoteUpdatedAt = new Date(remoteDimension.updated_at as string);
+    const localUpdatedAt = new Date(existing.updated_at);
+    if (remoteUpdatedAt > localUpdatedAt) {
+      await db.runAsync(
+        `UPDATE dimensions SET name = ?, description = ?, enabled = ?, sort_order = ?, interpretation_rules = ?, sync_status = 'synced', last_synced_at = ?, updated_at = ? WHERE id = ?`,
+        [
+          remoteDimension.name as string,
+          remoteDimension.description as string,
+          remoteDimension.enabled ? 1 : 0,
+          ((remoteDimension.order ?? remoteDimension.sort_order) as number) ?? 0,
+          remoteDimension.interpretation_rules as string,
+          new Date().toISOString(),
+          remoteDimension.updated_at as string,
+          id,
+        ]
+      );
+    }
   }
 }
 
@@ -324,7 +373,130 @@ async function mergePrompt(
         remotePrompt.updated_at as string,
       ]
     );
+  } else {
+    const remoteUpdatedAt = new Date(remotePrompt.updated_at as string);
+    const localUpdatedAt = new Date(existing.updated_at);
+    if (remoteUpdatedAt > localUpdatedAt) {
+      await db.runAsync(
+        `UPDATE prompts SET question = ?, enabled = ?, sort_order = ?, placeholder = ?, sync_status = 'synced', last_synced_at = ?, updated_at = ? WHERE id = ?`,
+        [
+          remotePrompt.question as string,
+          remotePrompt.enabled ? 1 : 0,
+          ((remotePrompt.order ?? remotePrompt.sort_order) as number) ?? 0,
+          (remotePrompt.placeholder as string) ?? '',
+          new Date().toISOString(),
+          remotePrompt.updated_at as string,
+          id,
+        ]
+      );
+    }
   }
+}
+
+async function mergePromptAnswer(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  remoteAnswer: Record<string, unknown>
+): Promise<boolean> {
+  const id = remoteAnswer.id as string;
+  const entryId = remoteAnswer.entry_id as string;
+
+  // Defensive check: skip if referenced entry doesn't exist locally
+  const entryExists = await db.getFirstAsync<{ id: string }>(
+    'SELECT id FROM entries WHERE id = ?',
+    [entryId]
+  );
+  if (!entryExists) return false;
+
+  const existing = await db.getFirstAsync<{ updated_at: string }>(
+    'SELECT updated_at FROM prompt_answers WHERE id = ?',
+    [id]
+  );
+
+  if (!existing) {
+    await db.runAsync(
+      `INSERT INTO prompt_answers (id, local_id, entry_id, prompt_id, answer, sync_status, last_synced_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'synced', ?, ?, ?)`,
+      [
+        id,
+        `local_${id}`,
+        entryId,
+        remoteAnswer.prompt_id as string,
+        (remoteAnswer.answer as string) ?? '',
+        new Date().toISOString(),
+        remoteAnswer.created_at as string,
+        remoteAnswer.updated_at as string,
+      ]
+    );
+  } else {
+    const remoteUpdatedAt = new Date(remoteAnswer.updated_at as string);
+    const localUpdatedAt = new Date(existing.updated_at);
+    if (remoteUpdatedAt > localUpdatedAt) {
+      await db.runAsync(
+        `UPDATE prompt_answers SET answer = ?, sync_status = 'synced', last_synced_at = ?, updated_at = ? WHERE id = ?`,
+        [
+          (remoteAnswer.answer as string) ?? '',
+          new Date().toISOString(),
+          remoteAnswer.updated_at as string,
+          id,
+        ]
+      );
+    }
+  }
+  return true;
+}
+
+async function mergeScore(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  remoteScore: Record<string, unknown>
+): Promise<boolean> {
+  const id = remoteScore.id as string;
+  const entryId = remoteScore.entry_id as string;
+
+  // Defensive check: skip if referenced entry doesn't exist locally
+  const entryExists = await db.getFirstAsync<{ id: string }>(
+    'SELECT id FROM entries WHERE id = ?',
+    [entryId]
+  );
+  if (!entryExists) return false;
+
+  const existing = await db.getFirstAsync<{ updated_at: string }>(
+    'SELECT updated_at FROM scores WHERE id = ?',
+    [id]
+  );
+
+  if (!existing) {
+    await db.runAsync(
+      `INSERT INTO scores (id, local_id, entry_id, dimension_id, score, reasoning, sync_status, last_synced_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'synced', ?, ?, ?)`,
+      [
+        id,
+        `local_${id}`,
+        entryId,
+        remoteScore.dimension_id as string,
+        remoteScore.score as number,
+        (remoteScore.reasoning as string) ?? '',
+        new Date().toISOString(),
+        remoteScore.created_at as string,
+        remoteScore.updated_at as string,
+      ]
+    );
+  } else {
+    const remoteUpdatedAt = new Date(remoteScore.updated_at as string);
+    const localUpdatedAt = new Date(existing.updated_at);
+    if (remoteUpdatedAt > localUpdatedAt) {
+      await db.runAsync(
+        `UPDATE scores SET score = ?, reasoning = ?, sync_status = 'synced', last_synced_at = ?, updated_at = ? WHERE id = ?`,
+        [
+          remoteScore.score as number,
+          (remoteScore.reasoning as string) ?? '',
+          new Date().toISOString(),
+          remoteScore.updated_at as string,
+          id,
+        ]
+      );
+    }
+  }
+  return true;
 }
 
 export async function linkLocalDataToUser(userId: string): Promise<void> {
