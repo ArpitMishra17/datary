@@ -3,6 +3,7 @@ import { View, ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts, Lora_400Regular, Lora_600SemiBold, Lora_700Bold } from '@expo-google-fonts/lora';
+import { Inter_400Regular, Inter_500Medium } from '@expo-google-fonts/inter';
 import { DMMono_400Regular } from '@expo-google-fonts/dm-mono';
 
 import { DatabaseProvider, useDatabase } from './DatabaseProvider';
@@ -89,6 +90,8 @@ export function AppProvider({ children }: AppProviderProps) {
     Lora_400Regular,
     Lora_600SemiBold,
     Lora_700Bold,
+    Inter_400Regular,
+    Inter_500Medium,
     DMMono_400Regular,
   });
 
