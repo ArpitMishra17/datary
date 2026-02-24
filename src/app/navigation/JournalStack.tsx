@@ -31,7 +31,7 @@ export function JournalStack() {
         contentStyle: {
           backgroundColor: colors.background,
         },
-        headerBackTitleVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
       }}
     >
       <Stack.Screen
@@ -50,6 +50,10 @@ export function JournalStack() {
         options={{
           title: 'New Entry',
           presentation: Platform.OS === 'ios' ? 'formSheet' : 'modal',
+          headerTransparent: false,
+          headerStyle: {
+            backgroundColor: colors.background,
+          },
         }}
       />
     </Stack.Navigator>

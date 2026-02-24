@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { BlurView } from 'expo-blur';
 import { Mail, Lock, X } from 'lucide-react-native';
 
 import { AuthStackParamList, RootStackParamList } from '../../types';
@@ -10,7 +9,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { useHaptics } from '../../shared/hooks/useHaptics';
 import { ScreenContainer, Button, Input } from '../../shared/components';
-import { fontSizes, spacing, layout } from '../../constants/theme';
+import { fonts, fontSizes, spacing, layout } from '../../constants/theme';
 
 type AuthNavProp = NativeStackNavigationProp<AuthStackParamList>;
 type RootNavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -18,7 +17,7 @@ type RootNavProp = NativeStackNavigationProp<RootStackParamList>;
 export function SignInScreen() {
   const authNav = useNavigation<AuthNavProp>();
   const rootNav = useNavigation<RootNavProp>();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const haptics = useHaptics();
 
   const { signIn, isLoading } = useAuthStore();
@@ -66,20 +65,14 @@ export function SignInScreen() {
   return (
     <ScreenContainer scrollable keyboardAvoiding padding>
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-          <BlurView
-            intensity={isDark ? 30 : 60}
-            tint={isDark ? 'dark' : 'light'}
-            style={styles.closeBlur}
-          >
-            <X color={colors.textMuted} size={18} />
-          </BlurView>
+        <TouchableOpacity onPress={handleClose} style={[styles.closeButton, { backgroundColor: colors.surfaceHover }]}>
+          <X color={colors.textMuted} size={18} />
         </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.text }]}>Welcome Back</Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        <Text style={[styles.title, { color: colors.text, fontFamily: fonts.heading }]}>Welcome Back</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
           Sign in to sync your journal and view detailed insights.
         </Text>
 
@@ -122,7 +115,7 @@ export function SignInScreen() {
         </View>
 
         <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: colors.textSecondary }]}>
+          <Text style={[styles.footerText, { color: colors.textSecondary, fontFamily: fonts.body }]}>
             Don't have an account?
           </Text>
           <TouchableOpacity onPress={() => authNav.navigate('SignUp')}>
@@ -146,13 +139,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    overflow: 'hidden',
-  },
-  closeBlur: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 20,
   },
   content: {
     flex: 1,
@@ -160,7 +148,6 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: fontSizes['3xl'],
-    fontWeight: '600',
     marginBottom: spacing[2],
     letterSpacing: -0.5,
   },

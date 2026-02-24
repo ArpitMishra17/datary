@@ -8,15 +8,12 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   useAnimatedProps,
   withTiming,
   withSpring,
-  withDelay,
   Easing,
   FadeIn,
 } from 'react-native-reanimated';
@@ -27,7 +24,7 @@ import Svg, {
   Stop,
   Circle,
 } from 'react-native-svg';
-import { Lock, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown } from 'lucide-react-native';
+import { Lock, ArrowUp, ArrowDown } from 'lucide-react-native';
 import { format, subDays } from 'date-fns';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -49,7 +46,6 @@ import { fonts, fontSizes, spacing, layout, shadows, animations } from '../../co
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const CHART_WIDTH = SCREEN_WIDTH - layout.screenPadding * 2 - 32;
@@ -112,15 +108,50 @@ interface MiniChartProps {
 }
 
 function MiniChart({ data, accentColor, gradientStartColor, gradientEndColor }: MiniChartProps) {
+  const { colors } = useTheme();
   const drawProgress = useSharedValue(0);
+  const hasData = data.length >= 2;
+
+  const plotWidth = CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right;
+  const plotHeight = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
+
+  const { points, linePath, areaPath, lastPoint, totalLength } = useMemo(() => {
+    if (!hasData) {
+      return { points: [], linePath: '', areaPath: '', lastPoint: { x: 0, y: 0 }, totalLength: 0 };
+    }
+
+    const minScore = Math.max(0, Math.min(...data.map((d) => d.score)) - 0.5);
+    const maxScore = Math.min(10, Math.max(...data.map((d) => d.score)) + 0.5);
+    const scoreRange = maxScore - minScore || 1;
+
+    const pts = data.map((d, i) => ({
+      x: CHART_PADDING.left + (i / (data.length - 1)) * plotWidth,
+      y: CHART_PADDING.top + plotHeight - ((d.score - minScore) / scoreRange) * plotHeight,
+    }));
+
+    const lp = buildSmoothPath(pts);
+    const ap = buildAreaPath(pts, CHART_HEIGHT - CHART_PADDING.bottom);
+    const last = pts[pts.length - 1];
+
+    const tl = pts.reduce((sum, p, i) => {
+      if (i === 0) return 0;
+      const prev = pts[i - 1];
+      return sum + Math.sqrt(Math.pow(p.x - prev.x, 2) + Math.pow(p.y - prev.y, 2));
+    }, 0);
+
+    return { points: pts, linePath: lp, areaPath: ap, lastPoint: last, totalLength: tl };
+  }, [data, hasData, plotWidth, plotHeight]);
 
   useEffect(() => {
     drawProgress.value = 0;
     drawProgress.value = withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) });
   }, [data]);
 
-  if (data.length < 2) {
-    const { colors } = useTheme();
+  const animatedLineProps = useAnimatedProps(() => ({
+    strokeDashoffset: totalLength * (1 - drawProgress.value),
+  }));
+
+  if (!hasData) {
     return (
       <View style={miniChartStyles.noData}>
         <Text style={[miniChartStyles.noDataText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
@@ -129,41 +160,6 @@ function MiniChart({ data, accentColor, gradientStartColor, gradientEndColor }: 
       </View>
     );
   }
-
-  const plotWidth = CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right;
-  const plotHeight = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
-
-  const minScore = Math.max(0, Math.min(...data.map((d) => d.score)) - 0.5);
-  const maxScore = Math.min(10, Math.max(...data.map((d) => d.score)) + 0.5);
-  const scoreRange = maxScore - minScore || 1;
-
-  const points = data.map((d, i) => ({
-    x: CHART_PADDING.left + (i / (data.length - 1)) * plotWidth,
-    y: CHART_PADDING.top + plotHeight - ((d.score - minScore) / scoreRange) * plotHeight,
-  }));
-
-  const linePath = buildSmoothPath(points);
-  const areaPath = buildAreaPath(points, CHART_HEIGHT - CHART_PADDING.bottom);
-  const lastPoint = points[points.length - 1];
-
-  const totalLength = points.reduce((sum, p, i) => {
-    if (i === 0) return 0;
-    const prev = points[i - 1];
-    return sum + Math.sqrt(Math.pow(p.x - prev.x, 2) + Math.pow(p.y - prev.y, 2));
-  }, 0);
-
-  const animatedLineProps = useAnimatedProps(() => ({
-    strokeDashoffset: totalLength * (1 - drawProgress.value),
-  }));
-
-  const animatedAreaStyle = useAnimatedStyle(() => ({
-    opacity: drawProgress.value * 0.25,
-  }));
-
-  const animatedDotStyle = useAnimatedStyle(() => ({
-    opacity: drawProgress.value,
-    transform: [{ scale: drawProgress.value }],
-  }));
 
   return (
     <View style={miniChartStyles.container}>
@@ -207,10 +203,10 @@ function MiniChart({ data, accentColor, gradientStartColor, gradientEndColor }: 
       </Svg>
       <View style={miniChartStyles.labelsRow}>
         <Text style={[miniChartStyles.label, { color: accentColor + '80', fontFamily: fonts.mono }]}>
-          {data.length > 0 ? format(new Date(data[0].date), 'M/d') : ''}
+          {format(new Date(data[0].date), 'M/d')}
         </Text>
         <Text style={[miniChartStyles.label, { color: accentColor + '80', fontFamily: fonts.mono }]}>
-          {data.length > 1 ? format(new Date(data[data.length - 1].date), 'M/d') : ''}
+          {format(new Date(data[data.length - 1].date), 'M/d')}
         </Text>
       </View>
     </View>
@@ -350,15 +346,15 @@ export function StatsScreen() {
 
   const renderHeader = () => (
     <View style={[styles.customHeader, { paddingTop: insets.top + spacing[4] }]}>
-      <Text style={[styles.headerLabel, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-        {format(new Date(), 'MMM dd, yyyy').toUpperCase()}
+      <Text style={[styles.headerLabel, { color: colors.textMuted, fontFamily: fonts.body }]}>
+        {format(new Date(), 'EEEE, MMM d, yyyy')}
       </Text>
-      <Text style={[styles.headerTitle, { color: colors.text }]}>Insights</Text>
+      <Text style={[styles.headerTitle, { color: colors.text, fontFamily: fonts.heading }]}>Insights</Text>
     </View>
   );
 
   const renderTimeRangePicker = () => (
-    <View style={[styles.timeRangePicker, { backgroundColor: colors.surfaceGlass, borderColor: colors.surfaceGlassBorder }]}>
+    <View style={[styles.timeRangePicker, { backgroundColor: colors.surfaceHover, borderColor: colors.borderSubtle }]}>
       <Animated.View
         style={[
           styles.timeRangeIndicator,
@@ -378,12 +374,12 @@ export function StatsScreen() {
               styles.timeRangeText,
               {
                 color: timeRange === range ? colors.text : colors.textMuted,
-                fontFamily: fonts.mono,
+                fontFamily: fonts.body,
                 fontWeight: timeRange === range ? '600' : '400',
               },
             ]}
           >
-            {range === '7d' ? '7 DAYS' : range === '30d' ? '30 DAYS' : '90 DAYS'}
+            {range === '7d' ? '7 days' : range === '30d' ? '30 days' : '90 days'}
           </Text>
         </TouchableOpacity>
       ))}
@@ -392,21 +388,21 @@ export function StatsScreen() {
 
   const renderOverview = () => (
     <View style={styles.overviewRow}>
-      <Card variant="glass" style={styles.overviewCard}>
+      <Card variant="solid" style={styles.overviewCard}>
         <Text style={[styles.overviewValue, { color: colors.accent, fontFamily: fonts.mono }]}>
           {entryCount}
         </Text>
-        <Text style={[styles.overviewLabel, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-          ENTRIES
+        <Text style={[styles.overviewLabel, { color: colors.textMuted, fontFamily: fonts.body }]}>
+          Entries
         </Text>
       </Card>
       <View style={{ width: spacing[3] }} />
-      <Card variant="glass" style={styles.overviewCard}>
+      <Card variant="solid" style={styles.overviewCard}>
         <Text style={[styles.overviewValue, { color: colors.accent, fontFamily: fonts.mono }]}>
           {enabledDimensions.length}
         </Text>
-        <Text style={[styles.overviewLabel, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-          DIMENSIONS
+        <Text style={[styles.overviewLabel, { color: colors.textMuted, fontFamily: fonts.body }]}>
+          Dimensions
         </Text>
       </Card>
     </View>
@@ -434,7 +430,7 @@ export function StatsScreen() {
       key={stats.dimensionId}
       entering={FadeIn.delay(index * 100).duration(400)}
     >
-      <Card variant="glass" style={styles.dimensionCard}>
+      <Card variant="solid" style={styles.dimensionCard}>
         <View style={styles.dimensionHeader}>
           <View style={styles.dimensionTitleRow}>
             <Text style={[styles.dimensionName, { color: colors.text }]}>
@@ -455,7 +451,7 @@ export function StatsScreen() {
   );
 
   const renderAuthGate = () => (
-    <Card variant="glass" style={styles.authGateCard}>
+    <Card variant="solid" style={styles.authGateCard}>
       <View style={[styles.authIconContainer, { backgroundColor: colors.accentSubtle }]}>
         <Lock color={colors.accent} size={32} strokeWidth={1.5} />
       </View>
@@ -489,14 +485,14 @@ export function StatsScreen() {
       {renderTimeRangePicker()}
       {renderOverview()}
 
-      <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-        DIMENSION TRENDS
+      <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+        Dimension trends
       </Text>
 
       {!isAuthenticated ? (
         renderAuthGate()
       ) : dimensionStats.length === 0 ? (
-        <Card variant="glass">
+        <Card variant="solid">
           <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
             No scoring data yet. Write some journal entries to see your insights.
           </Text>
@@ -516,13 +512,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing[6],
   },
   headerLabel: {
-    fontSize: fontSizes['2xs'],
-    letterSpacing: 2,
+    fontSize: fontSizes.sm,
     marginBottom: spacing[1],
   },
   headerTitle: {
     fontSize: fontSizes['3xl'],
-    fontWeight: '600',
     letterSpacing: -0.5,
   },
   timeRangePicker: {
@@ -569,9 +563,8 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
   },
   sectionTitle: {
-    fontSize: fontSizes['2xs'],
+    fontSize: fontSizes.sm,
     fontWeight: '600',
-    letterSpacing: 3,
     marginBottom: spacing[4],
   },
   dimensionCard: {

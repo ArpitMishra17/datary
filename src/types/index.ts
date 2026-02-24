@@ -172,7 +172,7 @@ export type MainTabParamList = {
 export type JournalStackParamList = {
   JournalList: undefined;
   EntryDetail: { entryId: string };
-  NewEntry: { date?: string };
+  NewEntry: { date?: string; entryId?: string; mode?: 'create' | 'edit' };
 };
 
 export type SettingsStackParamList = {

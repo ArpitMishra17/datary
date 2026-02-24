@@ -26,7 +26,7 @@ export function StatsStack() {
         contentStyle: {
           backgroundColor: colors.background,
         },
-        headerBackTitleVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
       }}
     >
       <Stack.Screen

@@ -14,8 +14,6 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
 import { useTheme } from '../hooks/useTheme';
 import { useHaptics } from '../hooks/useHaptics';
 import { fontSizes, spacing, layout, animations, shadows } from '../../constants/theme';
@@ -58,11 +56,11 @@ export function Button({
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(animations.scale.pressed, animations.spring.snappy);
+    scale.value = withSpring(animations.scale.pressed, animations.spring.gentle);
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, animations.spring.snappy);
+    scale.value = withSpring(1, animations.spring.gentle);
   };
 
   const handlePress = () => {
@@ -77,7 +75,7 @@ export function Button({
     switch (variant) {
       case 'primary': return '#FFFFFF';
       case 'secondary': return colors.text;
-      case 'ghost': return colors.accent;
+      case 'ghost': return colors.textSecondary;
       case 'destructive': return '#FFFFFF';
       default: return '#FFFFFF';
     }
@@ -101,7 +99,7 @@ export function Button({
     }
   };
 
-  const borderRadiusVal = size === 'sm' ? layout.borderRadius.md : layout.borderRadius.lg;
+  const borderRadiusVal = layout.borderRadius.lg;
   const textColor = getTextColor();
   const padding = getPadding();
 
@@ -141,22 +139,17 @@ export function Button({
         activeOpacity={0.85}
         style={[
           styles.button,
-          { borderRadius: borderRadiusVal },
+          {
+            backgroundColor: colors.accent,
+            borderRadius: borderRadiusVal,
+          },
           fullWidth && styles.fullWidth,
-          shadows.glow,
-          { shadowColor: colors.accentGradientStart },
+          shadows.warm,
           animatedStyle,
           style,
         ]}
       >
-        <LinearGradient
-          colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={[styles.gradient, { borderRadius: borderRadiusVal }]}
-        >
-          {renderContent()}
-        </LinearGradient>
+        {renderContent()}
       </AnimatedTouchable>
     );
   }
@@ -173,24 +166,16 @@ export function Button({
           styles.button,
           {
             borderRadius: borderRadiusVal,
-            overflow: 'hidden',
+            backgroundColor: colors.surfaceHover,
             borderWidth: 1,
-            borderColor: colors.surfaceGlassBorder,
+            borderColor: colors.border,
           },
           fullWidth && styles.fullWidth,
           animatedStyle,
           style,
         ]}
       >
-        <BlurView
-          intensity={isDark ? 40 : 80}
-          tint={isDark ? 'dark' : 'light'}
-          style={[styles.blurBg, { borderRadius: borderRadiusVal }]}
-        >
-          <View style={[styles.glassOverlay, { backgroundColor: colors.surfaceGlass }]}>
-            {renderContent()}
-          </View>
-        </BlurView>
+        {renderContent()}
       </AnimatedTouchable>
     );
   }
@@ -210,7 +195,7 @@ export function Button({
             borderRadius: borderRadiusVal,
             shadowColor: colors.error,
             shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.25,
+            shadowOpacity: 0.2,
             shadowRadius: 10,
             elevation: 4,
           },
@@ -256,16 +241,6 @@ const styles = StyleSheet.create({
   fullWidth: {
     width: '100%',
   },
-  gradient: {
-    flex: 1,
-  },
-  blurBg: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  glassOverlay: {
-    flex: 1,
-  },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -274,7 +249,7 @@ const styles = StyleSheet.create({
   text: {
     fontWeight: '500',
     textAlign: 'center',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   iconLeft: {
     marginRight: spacing[2],

@@ -66,7 +66,7 @@ export function EntryDetailScreen() {
   const handleEdit = () => {
     haptics.light();
     if (currentEntry) {
-      navigation.navigate('NewEntry', { date: currentEntry.date });
+      navigation.navigate('NewEntry', { mode: 'edit', entryId: currentEntry.id, date: currentEntry.date });
     }
   };
 
@@ -115,11 +115,14 @@ export function EntryDetailScreen() {
   return (
     <ScreenContainer scrollable>
       <View style={styles.dateContainer}>
-        <Text style={[styles.dayNumber, { color: colors.text }]}>
+        <Text style={[styles.dayNumber, { color: colors.text, fontFamily: fonts.heading }]}>
           {format(entryDate, 'd')}
         </Text>
+        <Text style={[styles.dayOfWeek, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+          {format(entryDate, 'EEEE')}
+        </Text>
         <Text style={[styles.monthYear, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-          {format(entryDate, 'MMMM yyyy').toUpperCase()}
+          {format(entryDate, 'MMMM yyyy')}
         </Text>
       </View>
 
@@ -127,12 +130,12 @@ export function EntryDetailScreen() {
 
       {currentEntry.promptAnswers.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-            REFLECTIONS
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+            Reflections
           </Text>
           {currentEntry.promptAnswers.map((answer) => (
             <Card key={answer.id} style={styles.answerCard}>
-              <Text style={[styles.promptQuestion, { color: colors.textMuted, fontStyle: 'italic' }]}>
+              <Text style={[styles.promptQuestion, { color: colors.textMuted, fontFamily: fonts.headingRegular, fontStyle: 'italic' }]}>
                 {getPromptQuestion(answer.promptId)}
               </Text>
               <Text style={[styles.answerText, { color: colors.text }]}>
@@ -145,8 +148,8 @@ export function EntryDetailScreen() {
 
       {currentEntry.content && (
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-            JOURNAL ENTRY
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+            Journal entry
           </Text>
           <Card>
             <Text style={[styles.contentText, { color: colors.text }]}>
@@ -158,12 +161,12 @@ export function EntryDetailScreen() {
 
       {currentEntry.scores.length > 0 && (
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-            INSIGHTS
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+            Insights
           </Text>
           <View style={styles.scoresGrid}>
             {currentEntry.scores.map((score) => (
-              <Card key={score.id} variant="glass" style={styles.scoreCard}>
+              <Card key={score.id} variant="outlined" style={styles.scoreCard}>
                 <ScoreIndicator score={score.score} size="sm" />
                 <Text style={[styles.scoreDimensionName, { color: colors.text }]}>
                   {getDimensionName(score.dimensionId)}
@@ -207,13 +210,16 @@ const styles = StyleSheet.create({
   },
   dayNumber: {
     fontSize: fontSizes['4xl'],
-    fontWeight: '600',
     letterSpacing: -1,
     lineHeight: 52,
   },
+  dayOfWeek: {
+    fontSize: fontSizes.base,
+    marginTop: spacing[0.5],
+  },
   monthYear: {
     fontSize: fontSizes['2xs'],
-    letterSpacing: 3,
+    letterSpacing: 1,
     marginTop: spacing[0.5],
   },
   moodLine: {
@@ -225,9 +231,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing[6],
   },
   sectionTitle: {
-    fontSize: fontSizes['2xs'],
+    fontSize: fontSizes.sm,
     fontWeight: '600',
-    letterSpacing: 3,
     marginBottom: spacing[3],
   },
   answerCard: {
@@ -240,7 +245,7 @@ const styles = StyleSheet.create({
   },
   answerText: {
     fontSize: fontSizes.base,
-    lineHeight: 24,
+    lineHeight: 26,
     letterSpacing: 0.1,
   },
   contentText: {

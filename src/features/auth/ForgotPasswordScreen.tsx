@@ -9,7 +9,7 @@ import { resetPassword } from '../../services/supabase/auth';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { useHaptics } from '../../shared/hooks/useHaptics';
 import { ScreenContainer, Button, Input } from '../../shared/components';
-import { fontSizes, spacing } from '../../constants/theme';
+import { fonts, fontSizes, spacing } from '../../constants/theme';
 
 type NavigationProp = NativeStackNavigationProp<AuthStackParamList>;
 
@@ -63,8 +63,8 @@ export function ForgotPasswordScreen() {
   return (
     <ScreenContainer scrollable keyboardAvoiding padding>
       <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.text }]}>Reset Password</Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        <Text style={[styles.title, { color: colors.text, fontFamily: fonts.heading }]}>Reset Password</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
           Enter your email address and we'll send you a link to reset your password.
         </Text>
 
@@ -108,7 +108,6 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: fontSizes['3xl'],
-    fontWeight: '600',
     marginBottom: spacing[2],
     letterSpacing: -0.5,
   },

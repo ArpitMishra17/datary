@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../hooks/useTheme';
-import { fontSizes, spacing } from '../../constants/theme';
+import { fonts, fontSizes, spacing } from '../../constants/theme';
 import { Button } from './Button';
 
 interface EmptyStateProps {
@@ -41,7 +41,7 @@ export function EmptyState({
 
   useEffect(() => {
     breathe.value = withRepeat(
-      withTiming(1, { duration: 3000, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1, { duration: 4000, easing: Easing.inOut(Easing.ease) }),
       -1,
       true
     );
@@ -128,18 +128,18 @@ const styles = StyleSheet.create({
   },
   gradientOrb: {
     position: 'absolute',
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
     overflow: 'hidden',
   },
   orbGradient: {
     flex: 1,
-    borderRadius: 40,
+    borderRadius: 50,
   },
   title: {
     fontSize: fontSizes.xl,
-    fontWeight: '600',
+    fontFamily: fonts.heading,
     textAlign: 'center',
     marginBottom: spacing[2],
     letterSpacing: -0.3,

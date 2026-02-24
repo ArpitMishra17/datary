@@ -29,7 +29,7 @@ export function AuthStack() {
         contentStyle: {
           backgroundColor: colors.background,
         },
-        headerBackTitleVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
       }}
     >
       <Stack.Screen

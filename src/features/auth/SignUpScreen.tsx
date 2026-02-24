@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { BlurView } from 'expo-blur';
 import { Mail, Lock, X } from 'lucide-react-native';
 
 import { AuthStackParamList, RootStackParamList } from '../../types';
@@ -10,7 +9,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { useHaptics } from '../../shared/hooks/useHaptics';
 import { ScreenContainer, Button, Input } from '../../shared/components';
-import { fontSizes, spacing } from '../../constants/theme';
+import { fonts, fontSizes, spacing } from '../../constants/theme';
 
 type AuthNavProp = NativeStackNavigationProp<AuthStackParamList>;
 type RootNavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -18,7 +17,7 @@ type RootNavProp = NativeStackNavigationProp<RootStackParamList>;
 export function SignUpScreen() {
   const authNav = useNavigation<AuthNavProp>();
   const rootNav = useNavigation<RootNavProp>();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const haptics = useHaptics();
 
   const { signUp, isLoading } = useAuthStore();
@@ -78,20 +77,14 @@ export function SignUpScreen() {
   return (
     <ScreenContainer scrollable keyboardAvoiding padding>
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-          <BlurView
-            intensity={isDark ? 30 : 60}
-            tint={isDark ? 'dark' : 'light'}
-            style={styles.closeBlur}
-          >
-            <X color={colors.textMuted} size={18} />
-          </BlurView>
+        <TouchableOpacity onPress={handleClose} style={[styles.closeButton, { backgroundColor: colors.surfaceHover }]}>
+          <X color={colors.textMuted} size={18} />
         </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
-        <Text style={[styles.title, { color: colors.text }]}>Create Account</Text>
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        <Text style={[styles.title, { color: colors.text, fontFamily: fonts.heading }]}>Create Account</Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
           Sign up to sync your journal across devices and unlock detailed insights.
         </Text>
 
@@ -135,7 +128,7 @@ export function SignUpScreen() {
         </View>
 
         <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: colors.textSecondary }]}>
+          <Text style={[styles.footerText, { color: colors.textSecondary, fontFamily: fonts.body }]}>
             Already have an account?
           </Text>
           <TouchableOpacity onPress={() => authNav.navigate('SignIn')}>
@@ -143,7 +136,7 @@ export function SignUpScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text style={[styles.terms, { color: colors.textMuted }]}>
+        <Text style={[styles.terms, { color: colors.textMuted, fontFamily: fonts.body }]}>
           By creating an account, you agree to our Terms of Service and Privacy Policy.
         </Text>
       </View>
@@ -161,13 +154,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    overflow: 'hidden',
-  },
-  closeBlur: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 20,
   },
   content: {
     flex: 1,
@@ -175,7 +163,6 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: fontSizes['3xl'],
-    fontWeight: '600',
     marginBottom: spacing[2],
     letterSpacing: -0.5,
   },

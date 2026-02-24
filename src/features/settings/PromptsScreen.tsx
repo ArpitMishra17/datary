@@ -78,7 +78,7 @@ export function PromptsScreen() {
       {prompts.map((prompt, index) => (
         <Animated.View
           key={prompt.id}
-          entering={FadeIn.delay(index * 60).duration(350)}
+          entering={FadeIn.delay(index * 80).duration(400)}
         >
           <Card style={styles.promptCard}>
             <Toggle
@@ -87,7 +87,7 @@ export function PromptsScreen() {
               label={prompt.question}
             />
             {prompt.placeholder && (
-              <Text style={[styles.placeholder, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+              <Text style={[styles.placeholder, { color: colors.textMuted, fontFamily: fonts.body }]}>
                 "{prompt.placeholder}"
               </Text>
             )}
@@ -144,8 +144,8 @@ export function PromptsScreen() {
       )}
 
       <View style={styles.footer}>
-        <Text style={[styles.footerText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-          {prompts.filter((p) => p.enabled).length} OF {prompts.length} ENABLED
+        <Text style={[styles.footerText, { color: colors.textMuted, fontFamily: fonts.body }]}>
+          {prompts.filter((p) => p.enabled).length} of {prompts.length} enabled
         </Text>
       </View>
     </ScreenContainer>

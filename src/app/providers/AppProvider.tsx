@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useFonts, Lora_400Regular, Lora_600SemiBold, Lora_700Bold } from '@expo-google-fonts/lora';
+import { DMMono_400Regular } from '@expo-google-fonts/dm-mono';
 
 import { DatabaseProvider, useDatabase } from './DatabaseProvider';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -29,9 +31,12 @@ function AppInitializer({ children }: { children: React.ReactNode }) {
   const startAutoSync = useSyncStore((state) => state.startAutoSync);
 
   useEffect(() => {
-    async function initialize() {
-      if (!isDatabaseReady) return;
+    if (!isDatabaseReady) return;
 
+    let cancelled = false;
+    let stopSync: (() => void) | undefined;
+
+    async function initialize() {
       try {
         await Promise.all([
           initializeSettings(),
@@ -39,18 +44,23 @@ function AppInitializer({ children }: { children: React.ReactNode }) {
           initializeDimensions(),
           initializePrompts(),
         ]);
+        if (cancelled) return;
         setIsInitialized(true);
 
         // Start auto sync in background
-        const stopSync = startAutoSync();
-        return stopSync;
+        stopSync = startAutoSync();
       } catch (error) {
         console.error('App initialization error:', error);
-        setIsInitialized(true); // Continue anyway
+        if (!cancelled) setIsInitialized(true); // Continue anyway
       }
     }
 
     initialize();
+
+    return () => {
+      cancelled = true;
+      stopSync?.();
+    };
   }, [isDatabaseReady, initializeSettings, initializeAuth, initializeDimensions, initializePrompts, startAutoSync]);
 
   if (!isDatabaseReady || !isInitialized || isSettingsLoading) {
@@ -75,6 +85,21 @@ function AppInitializer({ children }: { children: React.ReactNode }) {
 }
 
 export function AppProvider({ children }: AppProviderProps) {
+  const [fontsLoaded] = useFonts({
+    Lora_400Regular,
+    Lora_600SemiBold,
+    Lora_700Bold,
+    DMMono_400Regular,
+  });
+
+  if (!fontsLoaded) {
+    return (
+      <View style={[styles.loadingContainer, { backgroundColor: themeColors.light.background }]}>
+        <ActivityIndicator size="large" color={themeColors.light.accent} />
+      </View>
+    );
+  }
+
   return (
     <GestureHandlerRootView style={styles.container}>
       <DatabaseProvider>

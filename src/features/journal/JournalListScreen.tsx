@@ -15,7 +15,6 @@ import Animated, {
   withSpring,
   FadeIn,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Plus, BookOpen } from 'lucide-react-native';
 import { format } from 'date-fns';
 
@@ -62,7 +61,7 @@ export function JournalListScreen() {
   };
 
   const renderEntry = ({ item, index }: { item: LocalEntry; index: number }) => (
-    <Animated.View entering={FadeIn.delay(index * 60).duration(350)}>
+    <Animated.View entering={FadeIn.delay(index * 80).duration(400)}>
       <EntryCard entry={item} onPress={() => handleEntryPress(item)} />
     </Animated.View>
   );
@@ -87,10 +86,12 @@ export function JournalListScreen() {
 
   const renderHeader = () => (
     <View style={[styles.customHeader, { paddingTop: insets.top + spacing[4] }]}>
-      <Text style={[styles.dateText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-        {format(new Date(), 'MMM dd, yyyy').toUpperCase()}
+      <Text style={[styles.dateText, { color: colors.textMuted, fontFamily: fonts.body }]}>
+        {format(new Date(), 'EEEE, MMM d, yyyy')}
       </Text>
-      <Text style={[styles.headerTitle, { color: colors.text }]}>Journal</Text>
+      <Text style={[styles.headerTitle, { color: colors.text, fontFamily: fonts.heading }]}>
+        Journal
+      </Text>
     </View>
   );
 
@@ -117,19 +118,12 @@ export function JournalListScreen() {
       )}
       {entries.length > 0 && (
         <Animated.View
-          entering={FadeIn.springify().damping(12)}
-          style={[styles.fab, shadows.glow, { shadowColor: colors.accentGradientStart }]}
+          entering={FadeIn.springify().damping(14)}
+          style={[styles.fab, shadows.warm, { shadowColor: colors.accent }]}
         >
-          <TouchableOpacity onPress={handleNewEntry} activeOpacity={0.85} style={styles.fabTouchable}>
-            <LinearGradient
-              colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-              style={styles.fabGradient}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-            >
-              <Plus color="#FFFFFF" size={20} strokeWidth={2.5} />
-              <Text style={styles.fabText}>New Entry</Text>
-            </LinearGradient>
+          <TouchableOpacity onPress={handleNewEntry} activeOpacity={0.85} style={[styles.fabTouchable, { backgroundColor: colors.accent }]}>
+            <Plus color="#FFFFFF" size={18} strokeWidth={2.5} />
+            <Text style={styles.fabText}>Write</Text>
           </TouchableOpacity>
         </Animated.View>
       )}
@@ -146,26 +140,33 @@ function EntryCard({ entry, onPress }: EntryCardProps) {
   const { colors } = useTheme();
   const previewText = entry.content ? truncateText(entry.content.trim(), 120) : 'No content';
   const moodColor = entry.mood ? getMoodColor(entry.mood, colors) : colors.border;
+  const entryDate = new Date(entry.date);
 
   return (
     <Card onPress={onPress} style={styles.entryCard}>
       <View style={styles.entryRow}>
-        <View style={[styles.moodBar, { backgroundColor: moodColor }]} />
+        <View style={styles.dateColumn}>
+          <Text style={[styles.dayNumber, { color: colors.text, fontFamily: fonts.heading }]}>
+            {format(entryDate, 'd')}
+          </Text>
+          <Text style={[styles.monthAbbrev, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+            {format(entryDate, 'MMM')}
+          </Text>
+        </View>
+        <View style={[styles.verticalDivider, { backgroundColor: colors.borderSubtle }]} />
         <View style={styles.entryContent}>
-          <View style={styles.entryHeader}>
-            <Text style={[styles.entryDate, { color: colors.text, fontFamily: fonts.mono }]}>
-              {format(new Date(entry.date), 'MMM dd').toUpperCase()}
-            </Text>
-          </View>
           <Text
             style={[styles.entryPreview, { color: colors.textSecondary }]}
             numberOfLines={3}
           >
             {previewText}
           </Text>
-          <Text style={[styles.entryTime, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-            {format(new Date(entry.createdAt), 'h:mm a')}
-          </Text>
+          <View style={styles.entryMeta}>
+            <View style={[styles.moodDotSmall, { backgroundColor: moodColor }]} />
+            <Text style={[styles.entryTime, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+              {format(new Date(entry.createdAt), 'h:mm a')}
+            </Text>
+          </View>
         </View>
       </View>
     </Card>
@@ -174,18 +175,14 @@ function EntryCard({ entry, onPress }: EntryCardProps) {
 
 const styles = StyleSheet.create({
   customHeader: {
-    paddingHorizontal: layout.screenPadding,
     marginBottom: spacing[6],
   },
   dateText: {
-    fontSize: fontSizes['2xs'],
-    letterSpacing: 2,
-    textTransform: 'uppercase',
+    fontSize: fontSizes.sm,
     marginBottom: spacing[1],
   },
   headerTitle: {
     fontSize: fontSizes['3xl'],
-    fontWeight: '600',
     letterSpacing: -0.5,
   },
   listContent: {
@@ -199,35 +196,37 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
   },
   separator: {
-    height: spacing[3],
+    height: spacing[4],
   },
   entryCard: {
-    paddingLeft: 0,
-    paddingRight: layout.cardPadding,
     paddingVertical: layout.cardPadding,
+    paddingHorizontal: layout.cardPadding,
     overflow: 'hidden',
   },
   entryRow: {
     flexDirection: 'row',
   },
-  moodBar: {
-    width: 4,
-    borderRadius: 2,
-    marginRight: spacing[4],
+  dateColumn: {
+    alignItems: 'center',
+    width: 44,
+  },
+  dayNumber: {
+    fontSize: fontSizes['2xl'],
+    letterSpacing: -0.5,
+    lineHeight: 32,
+  },
+  monthAbbrev: {
+    fontSize: fontSizes['2xs'],
+    letterSpacing: 0.5,
+    marginTop: 2,
+  },
+  verticalDivider: {
+    width: 1,
+    marginHorizontal: spacing[4],
+    borderRadius: 0.5,
   },
   entryContent: {
     flex: 1,
-  },
-  entryHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing[2],
-  },
-  entryDate: {
-    fontSize: fontSizes.xs,
-    fontWeight: '500',
-    letterSpacing: 1,
   },
   entryPreview: {
     fontSize: fontSizes.base,
@@ -235,10 +234,19 @@ const styles = StyleSheet.create({
     marginBottom: spacing[3],
     letterSpacing: 0.1,
   },
+  entryMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  moodDotSmall: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: spacing[2],
+  },
   entryTime: {
     fontSize: fontSizes['2xs'],
     letterSpacing: 0.5,
-    alignSelf: 'flex-end',
   },
   fab: {
     position: 'absolute',
@@ -248,10 +256,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fabTouchable: {
-    borderRadius: layout.borderRadius.full,
-    overflow: 'hidden',
-  },
-  fabGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing[3],

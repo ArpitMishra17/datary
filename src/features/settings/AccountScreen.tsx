@@ -38,7 +38,7 @@ function GradientAvatar({ gradientStart, gradientEnd, accent }: { gradientStart:
 
   useEffect(() => {
     rotation.value = withRepeat(
-      withTiming(360, { duration: 8000, easing: Easing.linear }),
+      withTiming(360, { duration: 12000, easing: Easing.linear }),
       -1,
       false
     );
@@ -228,7 +228,7 @@ export function AccountScreen() {
   return (
     <ScreenContainer scrollable>
       <Animated.View entering={FadeIn.duration(400)}>
-        <Card variant="glass" style={styles.profileCard}>
+        <Card variant="elevated" style={styles.profileCard}>
           <View style={styles.avatarContainer}>
             <GradientAvatar
               gradientStart={colors.accentGradientStart}
@@ -236,22 +236,22 @@ export function AccountScreen() {
               accent={colors.accent}
             />
           </View>
-          <Text style={[styles.displayName, { color: colors.text }]}>
+          <Text style={[styles.displayName, { color: colors.text, fontFamily: fonts.heading }]}>
             {user.displayName || 'User'}
           </Text>
           <View style={styles.emailRow}>
             <Mail size={13} color={colors.textMuted} />
-            <Text style={[styles.email, { color: colors.textSecondary, fontFamily: fonts.mono }]}>
+            <Text style={[styles.email, { color: colors.textSecondary, fontFamily: fonts.body }]}>
               {user.email}
             </Text>
           </View>
         </Card>
       </Animated.View>
 
-      <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-        CLOUD SYNC
+      <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+        Cloud sync
       </Text>
-      <Card variant="glass" style={styles.syncCard}>
+      <Card variant="solid" style={styles.syncCard}>
         <View style={styles.syncRow}>
           <View style={[styles.syncIconContainer, { backgroundColor: colors.accentSubtle }]}>
             <Cloud size={18} color={colors.accent} strokeWidth={1.5} />
@@ -263,7 +263,7 @@ export function AccountScreen() {
               </Text>
               <SyncStatusDot isSyncing={isSyncing} colors={colors} />
             </View>
-            <Text style={[styles.syncValue, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+            <Text style={[styles.syncValue, { color: colors.textMuted, fontFamily: fonts.body }]}>
               {isSyncing
                 ? 'Syncing...'
                 : lastSyncAt
@@ -294,8 +294,8 @@ export function AccountScreen() {
       </View>
 
       <View style={styles.accountInfo}>
-        <Text style={[styles.accountInfoText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-          MEMBER SINCE {new Date(user.createdAt).toLocaleDateString().toUpperCase()}
+        <Text style={[styles.accountInfoText, { color: colors.textMuted, fontFamily: fonts.body }]}>
+          Member since {new Date(user.createdAt).toLocaleDateString()}
         </Text>
       </View>
     </ScreenContainer>
@@ -321,7 +321,6 @@ const styles = StyleSheet.create({
   },
   displayName: {
     fontSize: fontSizes.xl,
-    fontWeight: '600',
     marginBottom: spacing[2],
     letterSpacing: -0.3,
   },
@@ -335,9 +334,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   sectionTitle: {
-    fontSize: fontSizes['2xs'],
+    fontSize: fontSizes.sm,
     fontWeight: '600',
-    letterSpacing: 3,
     marginTop: spacing[6],
     marginBottom: spacing[3],
   },

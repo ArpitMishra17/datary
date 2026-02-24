@@ -48,7 +48,7 @@ function DimensionCard({
   }));
 
   return (
-    <Animated.View entering={FadeIn.delay(index * 60).duration(350)}>
+    <Animated.View entering={FadeIn.delay(index * 80).duration(400)}>
       <Card variant="outlined" style={styles.dimensionCard}>
         <Toggle
           value={enabled}
@@ -58,8 +58,8 @@ function DimensionCard({
         />
         <Animated.View style={rulesAnimatedStyle}>
           <View style={[styles.rulesContainer, { borderTopColor: colors.borderSubtle }]}>
-            <Text style={[styles.rulesTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-              INTERPRETATION RULES
+            <Text style={[styles.rulesTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+              Interpretation rules
             </Text>
             <Text style={[styles.rulesText, { color: colors.textSecondary }]}>
               {interpretationRules}
@@ -112,8 +112,8 @@ export function DimensionsScreen() {
       ))}
 
       <View style={styles.footer}>
-        <Text style={[styles.footerText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-          {dimensions.filter((d) => d.enabled).length} OF {dimensions.length} ENABLED
+        <Text style={[styles.footerText, { color: colors.textMuted, fontFamily: fonts.body }]}>
+          {dimensions.filter((d) => d.enabled).length} of {dimensions.length} enabled
         </Text>
       </View>
     </ScreenContainer>
@@ -136,9 +136,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   rulesTitle: {
-    fontSize: fontSizes['2xs'],
+    fontSize: fontSizes.xs,
     fontWeight: '600',
-    letterSpacing: 2,
     marginBottom: spacing[2],
   },
   rulesText: {

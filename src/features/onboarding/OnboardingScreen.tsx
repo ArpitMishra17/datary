@@ -17,7 +17,7 @@ import { usePromptStore } from '../../store/usePromptStore';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { useHaptics } from '../../shared/hooks/useHaptics';
 import { Button } from '../../shared/components';
-import { fontSizes, spacing, layout } from '../../constants/theme';
+import { fonts, fontSizes, spacing, layout } from '../../constants/theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -42,31 +42,31 @@ export function OnboardingScreen() {
   const slides: OnboardingSlide[] = [
     {
       id: '1',
-      icon: <BookOpen size={72} color={colors.accent} strokeWidth={1.2} />,
+      icon: <BookOpen size={80} color={colors.accent} strokeWidth={1.0} />,
       title: 'Welcome to\nDatary',
       description: 'A quiet space for your thoughts, reflections, and personal growth.',
-      gradientColors: [colors.accentGradientStart + '15', colors.accentGradientEnd + '08'],
+      gradientColors: ['#E8C4A018', '#D4A0B008'],
     },
     {
       id: '2',
-      icon: <Brain size={72} color={colors.accent} strokeWidth={1.2} />,
+      icon: <Brain size={80} color={colors.accent} strokeWidth={1.0} />,
       title: 'AI-Powered\nInsights',
       description: 'Your entries are analyzed across life dimensions, revealing patterns you might miss.',
-      gradientColors: [colors.mood5 + '15', colors.accent + '08'],
+      gradientColors: ['#9B8EC418', '#E8C4A008'],
     },
     {
       id: '3',
-      icon: <BarChart3 size={72} color={colors.accent} strokeWidth={1.2} />,
+      icon: <BarChart3 size={80} color={colors.accent} strokeWidth={1.0} />,
       title: 'Track Your\nJourney',
       description: 'Visualize how different areas of your life evolve over time with gentle, clear charts.',
-      gradientColors: [colors.mood4 + '15', colors.mood5 + '08'],
+      gradientColors: ['#6B9F7E18', '#C9B06B08'],
     },
     {
       id: '4',
-      icon: <Sparkles size={72} color={colors.accent} strokeWidth={1.2} />,
+      icon: <Sparkles size={80} color={colors.accent} strokeWidth={1.0} />,
       title: 'Privacy\nFirst',
       description: 'Your journal stays on your device. Sign in only when you want to sync across devices.',
-      gradientColors: [colors.accentGradientEnd + '15', colors.accentGradientStart + '08'],
+      gradientColors: ['#D4A05A18', '#9B8EC408'],
     },
   ];
 
@@ -109,8 +109,8 @@ export function OnboardingScreen() {
       />
       <View style={styles.slideContent}>
         <View style={styles.iconContainer}>{item.icon}</View>
-        <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
-        <Text style={[styles.description, { color: colors.textSecondary }]}>
+        <Text style={[styles.title, { color: colors.text, fontFamily: fonts.heading }]}>{item.title}</Text>
+        <Text style={[styles.description, { color: colors.textSecondary, fontFamily: fonts.body }]}>
           {item.description}
         </Text>
       </View>
@@ -140,10 +140,11 @@ export function OnboardingScreen() {
             <View
               key={index}
               style={[
-                styles.paginationLine,
+                styles.paginationDot,
                 {
                   backgroundColor: index === currentIndex ? colors.accent : colors.border,
-                  width: index === currentIndex ? 32 : 12,
+                  width: index === currentIndex ? 10 : 8,
+                  height: index === currentIndex ? 10 : 8,
                 },
               ]}
             />
@@ -154,17 +155,10 @@ export function OnboardingScreen() {
           {!isLastSlide ? (
             <>
               <TouchableOpacity onPress={handleGetStarted} style={styles.skipButton}>
-                <Text style={[styles.skipText, { color: colors.textMuted }]}>Skip</Text>
+                <Text style={[styles.skipText, { color: colors.textMuted + 'CC' }]}>Skip</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={goToNext} activeOpacity={0.85} style={styles.nextCircle}>
-                <LinearGradient
-                  colors={[colors.accentGradientStart, colors.accentGradientEnd]}
-                  style={styles.nextGradient}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                >
-                  <ArrowRight color="#FFFFFF" size={24} strokeWidth={2} />
-                </LinearGradient>
+              <TouchableOpacity onPress={goToNext} activeOpacity={0.85} style={[styles.nextCircle, { backgroundColor: colors.text }]}>
+                <ArrowRight color={colors.background} size={24} strokeWidth={2} />
               </TouchableOpacity>
             </>
           ) : (
@@ -197,10 +191,9 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: fontSizes['3xl'],
-    fontWeight: '600',
     marginBottom: spacing[4],
     letterSpacing: -0.5,
-    lineHeight: 44,
+    lineHeight: 48,
   },
   description: {
     fontSize: fontSizes.lg,
@@ -221,9 +214,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing[8],
   },
-  paginationLine: {
-    height: 3,
-    borderRadius: 1.5,
+  paginationDot: {
+    borderRadius: layout.borderRadius.full,
     marginRight: spacing[2],
   },
   buttonsContainer: {
@@ -243,10 +235,6 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    overflow: 'hidden',
-  },
-  nextGradient: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

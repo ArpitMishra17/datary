@@ -24,58 +24,60 @@ export interface Colors {
 
 export const colors: { light: Colors; dark: Colors } = {
   light: {
-    background: '#F8F6F2',
+    background: '#FAF8F5',
     surface: '#FFFFFF',
-    surfaceHover: '#F0ECE6',
-    text: '#1A1625',
-    textSecondary: '#6B6280',
-    textMuted: '#A09AAE',
-    border: '#DDD8E8',
-    borderSubtle: '#EDE9F4',
-    accent: '#6B4EE6',
-    accentSubtle: '#EDE9FC',
-    success: '#2D9B6E',
-    error: '#D94255',
-    accentGradientStart: '#6B4EE6',
-    accentGradientEnd: '#9B7BFA',
-    surfaceGlass: 'rgba(255,255,255,0.72)',
-    surfaceGlassBorder: 'rgba(255,255,255,0.45)',
-    mood1: '#D94255',
-    mood2: '#E8813A',
-    mood3: '#E8B83A',
-    mood4: '#2D9B6E',
-    mood5: '#8B5CF6',
+    surfaceHover: '#F5F1EC',
+    text: '#2D2A26',
+    textSecondary: '#7A756D',
+    textMuted: '#B5AFA6',
+    border: '#E8E3DB',
+    borderSubtle: '#F0EBE4',
+    accent: '#8B7355',
+    accentSubtle: '#F5EFE6',
+    success: '#4A7C59',
+    error: '#C0564A',
+    accentGradientStart: '#E8C4A0',
+    accentGradientEnd: '#D4A0B0',
+    surfaceGlass: 'rgba(255,251,247,0.85)',
+    surfaceGlassBorder: 'rgba(232,227,219,0.6)',
+    mood1: '#C0564A',
+    mood2: '#D4A05A',
+    mood3: '#C9B06B',
+    mood4: '#6B9F7E',
+    mood5: '#9B8EC4',
   },
   dark: {
-    background: '#0D0B14',
-    surface: '#1A1726',
-    surfaceHover: '#242038',
-    text: '#ECE8F5',
-    textSecondary: '#9B93AE',
-    textMuted: '#5E5673',
-    border: '#2D2842',
-    borderSubtle: '#1E1838',
-    accent: '#A78BFA',
-    accentSubtle: '#1E1838',
-    success: '#5CE1A2',
-    error: '#FF6B7A',
-    accentGradientStart: '#A78BFA',
-    accentGradientEnd: '#C4B5FD',
-    surfaceGlass: 'rgba(26,23,38,0.72)',
-    surfaceGlassBorder: 'rgba(255,255,255,0.08)',
-    mood1: '#FF6B7A',
-    mood2: '#FFB07A',
-    mood3: '#FFD97A',
-    mood4: '#5CE1A2',
-    mood5: '#C4B5FD',
+    background: '#1A1714',
+    surface: '#252119',
+    surfaceHover: '#302B22',
+    text: '#EDE8E0',
+    textSecondary: '#A69F94',
+    textMuted: '#6B6459',
+    border: '#3A342B',
+    borderSubtle: '#2D281F',
+    accent: '#C9A96E',
+    accentSubtle: '#2D281F',
+    success: '#7BBF8E',
+    error: '#E07A6E',
+    accentGradientStart: '#C9A96E',
+    accentGradientEnd: '#D4A0B0',
+    surfaceGlass: 'rgba(37,33,25,0.85)',
+    surfaceGlassBorder: 'rgba(58,52,43,0.6)',
+    mood1: '#E07A6E',
+    mood2: '#E0B86E',
+    mood3: '#D4C87A',
+    mood4: '#7BBF8E',
+    mood5: '#B8A8D8',
   },
 };
 
 export const fonts = {
-  heading: 'Inter_600SemiBold',
+  heading: 'Lora_600SemiBold',
+  headingRegular: 'Lora_400Regular',
+  headingBold: 'Lora_700Bold',
   body: 'Inter_400Regular',
   bodyMedium: 'Inter_500Medium',
-  mono: 'JetBrainsMono_400Regular',
+  mono: 'DMMono_400Regular',
 } as const;
 
 export const fontSizes = {
@@ -121,40 +123,40 @@ export const layout = {
   sectionGap: 32,
   borderRadius: {
     xs: 6,
-    sm: 10,
-    md: 14,
-    lg: 20,
-    xl: 28,
+    sm: 8,
+    md: 12,
+    lg: 16,
+    xl: 20,
     full: 9999,
   },
 } as const;
 
 export const shadows = {
   sm: {
-    shadowColor: '#1A1625',
+    shadowColor: '#3A2F1E',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 3,
     elevation: 1,
   },
   md: {
-    shadowColor: '#1A1625',
+    shadowColor: '#3A2F1E',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
     shadowRadius: 6,
     elevation: 2,
   },
   lg: {
-    shadowColor: '#1A1625',
+    shadowColor: '#3A2F1E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
     elevation: 4,
   },
-  glow: {
-    shadowColor: '#6B4EE6',
+  warm: {
+    shadowColor: '#8B7355',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.2,
     shadowRadius: 12,
     elevation: 6,
   },
@@ -162,18 +164,19 @@ export const shadows = {
 
 export const animations = {
   duration: {
-    fast: 120,
-    normal: 250,
-    slow: 400,
+    fast: 150,
+    normal: 300,
+    slow: 500,
   },
   scale: {
-    pressed: 0.965,
+    pressed: 0.975,
   },
   spring: {
-    snappy: { damping: 20, stiffness: 300 },
-    bouncy: { damping: 12, stiffness: 200 },
-    gentle: { damping: 20, stiffness: 120 },
-    rubber: { damping: 8, stiffness: 400 },
+    snappy: { damping: 22, stiffness: 260 },
+    bouncy: { damping: 14, stiffness: 160 },
+    gentle: { damping: 24, stiffness: 100 },
+    rubber: { damping: 10, stiffness: 350 },
+    fluid: { damping: 28, stiffness: 80 },
   },
 } as const;
 
@@ -192,11 +195,11 @@ export function getMoodColor(mood: number, themeColors: Colors): string {
 
 export function getMoodLabel(mood: number): string {
   switch (mood) {
-    case 1: return 'Rough';
-    case 2: return 'Low';
-    case 3: return 'Okay';
+    case 1: return 'Difficult';
+    case 2: return 'Heavy';
+    case 3: return 'Neutral';
     case 4: return 'Good';
-    case 5: return 'Great';
+    case 5: return 'Radiant';
     default: return '';
   }
 }

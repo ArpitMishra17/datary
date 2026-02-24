@@ -184,8 +184,8 @@ export function ScoreBar({
               backgroundColor: scoreColor,
               shadowColor: scoreColor,
               shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.5,
-              shadowRadius: 4,
+              shadowOpacity: 0.3,
+              shadowRadius: 6,
             },
             dotStyle,
           ]}

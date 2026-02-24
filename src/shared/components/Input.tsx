@@ -223,7 +223,7 @@ export function TextArea({
               styles.textAreaInput,
               {
                 color: colors.text,
-                fontFamily: fonts.mono,
+                fontFamily: fonts.body,
                 minHeight: minHeight - spacing[4],
               },
               inputStyle,
@@ -270,6 +270,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     minHeight: 50,
     borderRadius: layout.borderRadius.md,
+    borderWidth: 1,
+    borderColor: '#F0EBE4',
   },
   inputWithLabel: {
     paddingTop: spacing[0.5],
@@ -324,6 +326,6 @@ const styles = StyleSheet.create({
   textAreaInput: {
     fontSize: fontSizes.base,
     paddingTop: 0,
-    lineHeight: 28,
+    lineHeight: 30,
   },
 });

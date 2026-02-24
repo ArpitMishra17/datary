@@ -39,7 +39,7 @@ export function Toggle({
   const thumbScale = useSharedValue(1);
 
   React.useEffect(() => {
-    progress.value = withSpring(value ? 1 : 0, animations.spring.snappy);
+    progress.value = withSpring(value ? 1 : 0, animations.spring.gentle);
   }, [value, progress]);
 
   const trackAnimatedStyle = useAnimatedStyle(() => ({
@@ -54,7 +54,7 @@ export function Toggle({
     backgroundColor: interpolateColor(
       progress.value,
       [0, 1],
-      [colors.surfaceHover, 'transparent']
+      [colors.border, 'transparent']
     ),
   }));
 

@@ -8,12 +8,6 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-} from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { X, Check } from 'lucide-react-native';
 import { format } from 'date-fns';
 
@@ -22,7 +16,7 @@ import { useEntryStore } from '../../store/useEntryStore';
 import { usePromptStore } from '../../store/usePromptStore';
 import { useTheme } from '../../shared/hooks/useTheme';
 import { useHaptics } from '../../shared/hooks/useHaptics';
-import { ScreenContainer, Button, TextArea } from '../../shared/components';
+import { ScreenContainer, TextArea } from '../../shared/components';
 import { fonts, fontSizes, spacing, layout, getMoodColor, getMoodLabel, animations } from '../../constants/theme';
 
 type NavigationProp = NativeStackNavigationProp<JournalStackParamList, 'NewEntry'>;
@@ -39,26 +33,57 @@ export function NewEntryScreen() {
   const { colors } = useTheme();
   const haptics = useHaptics();
 
-  const { createEntry, isLoading } = useEntryStore();
+  const { createEntry, editEntry, loadEntry, currentEntry, isLoading } = useEntryStore();
   const { enabledPrompts, initialize: initPrompts } = usePromptStore();
 
   const [content, setContent] = useState('');
   const [promptAnswers, setPromptAnswers] = useState<PromptAnswer[]>([]);
   const [selectedMood, setSelectedMood] = useState<number | null>(null);
+  const [editLoaded, setEditLoaded] = useState(false);
 
+  const mode = route.params?.mode || 'create';
+  const entryId = route.params?.entryId;
   const date = route.params?.date || format(new Date(), 'yyyy-MM-dd');
 
   useEffect(() => {
     initPrompts();
   }, [initPrompts]);
 
+  // Load existing entry data when editing
   useEffect(() => {
-    if (enabledPrompts.length > 0 && promptAnswers.length === 0) {
+    if (mode === 'edit' && entryId) {
+      loadEntry(entryId).then(() => setEditLoaded(true));
+    }
+  }, [mode, entryId, loadEntry]);
+
+  // Prefill fields from loaded entry in edit mode
+  useEffect(() => {
+    if (mode === 'edit' && editLoaded && currentEntry) {
+      setContent(currentEntry.content || '');
+      setSelectedMood(currentEntry.mood);
+      if (currentEntry.promptAnswers.length > 0) {
+        setPromptAnswers(
+          currentEntry.promptAnswers.map((pa) => ({ promptId: pa.promptId, answer: pa.answer }))
+        );
+      }
+    }
+  }, [mode, editLoaded, currentEntry]);
+
+  // Set header title based on mode
+  useEffect(() => {
+    navigation.setOptions({
+      title: mode === 'edit' ? 'Edit Entry' : 'New Entry',
+    });
+  }, [navigation, mode]);
+
+  // Initialize empty prompt answers for create mode (or if edit entry has no answers for new prompts)
+  useEffect(() => {
+    if (enabledPrompts.length > 0 && promptAnswers.length === 0 && (mode === 'create' || !editLoaded)) {
       setPromptAnswers(
         enabledPrompts.map((p) => ({ promptId: p.id, answer: '' }))
       );
     }
-  }, [enabledPrompts, promptAnswers.length]);
+  }, [enabledPrompts, promptAnswers.length, mode, editLoaded]);
 
   useEffect(() => {
     navigation.setOptions({
@@ -103,7 +128,11 @@ export function NewEntryScreen() {
     }
     try {
       haptics.success();
-      await createEntry(date, content, selectedMood, promptAnswers);
+      if (mode === 'edit' && entryId) {
+        await editEntry(entryId, content, selectedMood, promptAnswers);
+      } else {
+        await createEntry(date, content, selectedMood, promptAnswers);
+      }
       navigation.goBack();
     } catch (error) {
       haptics.error();
@@ -122,65 +151,53 @@ export function NewEntryScreen() {
     setSelectedMood(selectedMood === mood ? null : mood);
   };
 
-  const moodColors = [colors.mood1, colors.mood2, colors.mood3, colors.mood4, colors.mood5];
-
   return (
     <ScreenContainer scrollable keyboardAvoiding headerGradient={false}>
       <View style={styles.dateContainer}>
-        <Text style={[styles.dateLabel, { color: colors.text }]}>
+        <Text style={[styles.dateLabel, { color: colors.text, fontFamily: fonts.heading }]}>
           {format(new Date(date), 'EEEE, MMMM d')}
         </Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={[styles.sectionLabel, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-          HOW ARE YOU FEELING?
+        <Text style={[styles.sectionLabel, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+          How are you feeling?
         </Text>
-        <View style={styles.moodTrackContainer}>
-          <LinearGradient
-            colors={moodColors}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.moodTrack}
-          />
-          <View style={styles.moodDotsRow}>
-            {[1, 2, 3, 4, 5].map((mood) => {
-              const isSelected = selectedMood === mood;
-              return (
-                <TouchableOpacity
-                  key={mood}
-                  style={styles.moodDotTouchable}
-                  onPress={() => handleMoodSelect(mood)}
-                  activeOpacity={0.7}
-                >
-                  <View
-                    style={[
-                      styles.moodDot,
-                      {
-                        backgroundColor: getMoodColor(mood, colors),
-                        width: isSelected ? 36 : 20,
-                        height: isSelected ? 36 : 20,
-                        borderRadius: isSelected ? 18 : 10,
-                        borderWidth: isSelected ? 3 : 0,
-                        borderColor: '#FFFFFF',
-                      },
-                    ]}
-                  />
-                  {isSelected && (
-                    <Text style={[styles.moodLabel, { color: colors.text, fontFamily: fonts.mono }]}>
-                      {getMoodLabel(mood)}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+        <View style={styles.moodDotsRow}>
+          {[1, 2, 3, 4, 5].map((mood) => {
+            const isSelected = selectedMood === mood;
+            return (
+              <TouchableOpacity
+                key={mood}
+                style={styles.moodDotTouchable}
+                onPress={() => handleMoodSelect(mood)}
+                activeOpacity={0.7}
+              >
+                <View
+                  style={[
+                    styles.moodDot,
+                    {
+                      backgroundColor: getMoodColor(mood, colors),
+                      width: isSelected ? 40 : 24,
+                      height: isSelected ? 40 : 24,
+                      borderRadius: isSelected ? 20 : 12,
+                      borderWidth: isSelected ? 3 : 0,
+                      borderColor: '#FFFFFF',
+                    },
+                  ]}
+                />
+                {isSelected && (
+                  <Text style={[styles.moodLabel, { color: colors.text, fontFamily: fonts.body }]}>
+                    {getMoodLabel(mood)}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </View>
 
-      <View style={[styles.divider, { borderColor: colors.borderSubtle }]}>
-        <View style={[styles.dividerDot, { backgroundColor: colors.accent }]} />
-      </View>
+      <View style={[styles.divider, { borderColor: colors.borderSubtle }]} />
 
       {enabledPrompts.map((prompt) => {
         const answer = promptAnswers.find((pa) => pa.promptId === prompt.id);
@@ -206,15 +223,6 @@ export function NewEntryScreen() {
           minHeight={140}
         />
       </View>
-
-      <View style={styles.saveButtonContainer}>
-        <Button
-          title="Save Entry"
-          onPress={handleSave}
-          loading={isLoading}
-          fullWidth
-        />
-      </View>
     </ScreenContainer>
   );
 }
@@ -228,38 +236,22 @@ const styles = StyleSheet.create({
   },
   dateLabel: {
     fontSize: fontSizes['2xl'],
-    fontWeight: '600',
     letterSpacing: -0.3,
   },
   section: {
     marginBottom: spacing[2],
   },
   sectionLabel: {
-    fontSize: fontSizes['2xs'],
+    fontSize: fontSizes.sm,
     fontWeight: '500',
     marginBottom: spacing[4],
-    letterSpacing: 2,
-  },
-  moodTrackContainer: {
-    height: 56,
-    justifyContent: 'center',
-    marginBottom: spacing[4],
-  },
-  moodTrack: {
-    height: 4,
-    borderRadius: 2,
-    position: 'absolute',
-    left: 10,
-    right: 10,
-    top: '50%',
-    marginTop: -2,
-    opacity: 0.3,
   },
   moodDotsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing[1],
+    marginBottom: spacing[4],
   },
   moodDotTouchable: {
     alignItems: 'center',
@@ -268,29 +260,17 @@ const styles = StyleSheet.create({
   moodDot: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
   },
   moodLabel: {
     fontSize: fontSizes['2xs'],
     marginTop: spacing[1],
-    letterSpacing: 0.5,
     fontWeight: '500',
   },
   divider: {
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     marginVertical: spacing[6],
-    alignItems: 'center',
-  },
-  dividerDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    marginTop: -3,
-  },
-  saveButtonContainer: {
-    marginTop: spacing[4],
-    paddingBottom: spacing[8],
   },
 });

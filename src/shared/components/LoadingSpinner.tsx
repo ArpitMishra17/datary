@@ -80,7 +80,7 @@ export function LoadingSpinner({
         </Svg>
       </Animated.View>
       {message && (
-        <Text style={[styles.message, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+        <Text style={[styles.message, { color: colors.textMuted, fontFamily: fonts.body }]}>
           {message}
         </Text>
       )}
@@ -106,7 +106,7 @@ export function Skeleton({
 
   useEffect(() => {
     shimmer.value = withRepeat(
-      withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.ease) }),
       -1,
       true
     );

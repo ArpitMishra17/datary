@@ -103,11 +103,11 @@ export function SettingsScreen() {
   return (
     <ScreenContainer scrollable safeArea={false} headerGradient>
       <View style={[styles.customHeader, { paddingTop: insets.top + spacing[4] }]}>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Settings</Text>
+        <Text style={[styles.headerTitle, { color: colors.text, fontFamily: fonts.heading }]}>Settings</Text>
       </View>
 
-      <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-        JOURNAL
+      <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+        Journal
       </Text>
       <Card padding="none" style={styles.card}>
         <TouchableOpacity
@@ -141,8 +141,8 @@ export function SettingsScreen() {
         </TouchableOpacity>
       </Card>
 
-      <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-        APPEARANCE
+      <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+        Appearance
       </Text>
       <Card padding="none" style={styles.card}>
         <TouchableOpacity
@@ -156,7 +156,7 @@ export function SettingsScreen() {
           <View style={{ width: spacing[3] }} />
           <Text style={[styles.rowLabel, { color: colors.text }]}>Theme</Text>
           <View style={styles.rowRight}>
-            <Text style={[styles.rowValue, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+            <Text style={[styles.rowValue, { color: colors.textMuted, fontFamily: fonts.body }]}>
               {getThemeLabel()}
             </Text>
             <ChevronRight size={16} color={colors.textMuted} />
@@ -177,8 +177,8 @@ export function SettingsScreen() {
         </View>
       </Card>
 
-      <Text style={[styles.sectionTitle, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-        ACCOUNT
+      <Text style={[styles.sectionTitle, { color: colors.textSecondary, fontFamily: fonts.body }]}>
+        Account
       </Text>
       <Card padding="none" style={styles.card}>
         <TouchableOpacity
@@ -202,7 +202,7 @@ export function SettingsScreen() {
           </Text>
           <View style={styles.rowRight}>
             {isAuthenticated && user?.email && (
-              <Text style={[styles.rowValue, { color: colors.textMuted, fontFamily: fonts.mono }]}>
+              <Text style={[styles.rowValue, { color: colors.textMuted, fontFamily: fonts.body }]}>
                 {user.email}
               </Text>
             )}
@@ -212,8 +212,8 @@ export function SettingsScreen() {
       </Card>
 
       <View style={styles.appInfo}>
-        <Text style={[styles.appInfoText, { color: colors.textMuted, fontFamily: fonts.mono }]}>
-          DATARY V1.0.0
+        <Text style={[styles.appInfoText, { color: colors.textMuted, fontFamily: fonts.body }]}>
+          Datary v1.0.0
         </Text>
       </View>
     </ScreenContainer>
@@ -226,13 +226,11 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: fontSizes['3xl'],
-    fontWeight: '600',
     letterSpacing: -0.5,
   },
   sectionTitle: {
-    fontSize: fontSizes['2xs'],
+    fontSize: fontSizes.sm,
     fontWeight: '600',
-    letterSpacing: 3,
     marginBottom: spacing[2],
     marginTop: spacing[6],
   },

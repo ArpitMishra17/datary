@@ -96,7 +96,7 @@ export function ScreenContainer({
     <Wrapper style={[containerStyle, style]} edges={['top', 'left', 'right']}>
       {headerGradient && (
         <LinearGradient
-          colors={[colors.accent + '18', 'transparent']}
+          colors={[colors.accentGradientStart + '12', 'transparent']}
           style={styles.headerGradient}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 120,
+    height: 180,
     zIndex: 0,
   },
 });

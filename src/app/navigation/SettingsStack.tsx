@@ -30,7 +30,7 @@ export function SettingsStack() {
         contentStyle: {
           backgroundColor: colors.background,
         },
-        headerBackTitleVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
       }}
     >
       <Stack.Screen
